@@ -1,0 +1,8 @@
+PROJE ADI (sisteme BÜYÜK harflerle, en fazla 15 kelime):
+KAMERASIZ GÖZ: ÇİFT ALICILI WI-FI KANAL DURUM BİLGİSİYLE MAHREMİYET DOSTU DÜŞME TESPİTİ
+
+ANAHTAR KELİMELER (en fazla 5):
+Wi-Fi CSI; düşme tespiti; ESP32; makine öğrenmesi; mahremiyet
+
+PROJE ÖZETİ (199 kelime, formül içermez):
+Bu projede, kamera, mikrofon veya giyilebilir sensör kullanmadan yalnızca Wi-Fi Kanal Durum Bilgisi (CSI) ölçümleriyle yalnız yaşayan yaşlı bireylerde düşmeyi ve düşme sonrası hareketsizliği tespit eden, yerel çalışan ve düşük maliyetli bir sistem geliştirilmesi amaçlanmıştır. Tek verici–alıcı hattında oluşan algılama kör açılarını azaltmak için üç ESP32 mikrodenetleyicisiyle bir verici, bir aktif alıcı ve bir pasif dinleyici alıcıdan oluşan üçgen bir düzenek kurulmuştur. Verici saniyede 100 paket göndermekte, her alıcı 51 aktif alt taşıyıcının genliğini ölçmektedir. Kart üzerinde kaynak, çerçeve tipi ve tekrar paket süzgeçleri; bilgisayarda kayıp paket doldurma, paket bazlı kazanç düzeltmesi ve 10 Hz alçak geçiren filtre uygulanmıştır. Boş oda, dört normal hareket türü ve düşmeden oluşan 60 çift alıcılı denemeden 277 pencere elde edilmiş; 54 öznitelikli Random Forest ile 102 kanallı hafif bir 1D-CNN modeli deneme bazlı beş katlı çapraz doğrulamayla karşılaştırılmıştır. Kayıtlarda ortalama paket hızı 99,6 Hz, kayıp paket oranı %0 olmuştur. Boş oda sınıfı hatasız ayrılmıştır. Dengeli Random Forest ve çapraz doğrulamayla seçilen düşme eşiğiyle beş tekrarın ortalamasında doğruluk %86,1, makro F1 %77,9, düşme duyarlılığı %47,3, yanlış alarm oranı %8,6 ve düşme AUC değeri 0,805 bulunmuştur. 1D-CNN bir pencereyi bir milisaniyenin altında sınıflandırmıştır. Öğrenme eğrisinin henüz doymamış olması, düşme kaydı sayısı arttıkça başarımın yükseleceğini göstermektedir.

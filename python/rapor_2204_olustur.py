@@ -3,7 +3,7 @@
 Kullanım:  python rapor_2204_olustur.py
 Çıktı   :  <proje kökü>/Kamerasiz_Goz_2204A_Proje_Raporu.docx (PDF: Word ile "Farklı Kaydet > PDF", dosya adı en çok 25 karakter, ör. proje_raporu.pdf)
 
-- Şablon: rapor/sablon/proje_yazma_sablonu_2025-2026.docx (tubitak.gov.tr'den indirildi).
+- Şablon: rapor/sablon/proje_yazma_sablonu_2026-2027.docx (yarışma web sayfasındaki 2026-2027 şablonu).
   Şablonun kırmızı bilgi metinleri silinir, başlık sırası ve tablo yapısı korunur.
 - Biçim (şablon + 2027 Proje Rehberi): Times New Roman 12 pt, tek satır aralığı, iki yana yaslı,
   her yandan 2,5 cm boşluk; özet 150-250 kelime; rapor en az 2, en fazla 20 sayfa; proje adı <= 15 kelime.
@@ -31,8 +31,23 @@ KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAPOR = os.path.join(KOK, "rapor")
 SEKIL = os.path.join(RAPOR, "sekiller")
 SONUC = config.SONUC_KLASORU
-SABLON = os.path.join(RAPOR, "sablon", "proje_yazma_sablonu_2025-2026.docx")
+SABLON = os.path.join(RAPOR, "sablon", "proje_yazma_sablonu_2026-2027.docx")
 CIKTI = os.path.join(KOK, "Kamerasiz_Goz_2204A_Proje_Raporu.docx")
+
+# Yapay zekâ beyanı (2026-2027 şablonunun zorunlu bölümü). Bu beyan proje ekibine aittir:
+# ekip, araçları ve oranları KENDİ kullanımına göre gözden geçirip gerekirse düzeltmelidir.
+YZ_ARACLAR = ("Claude (Anthropic, Opus modeli, Kasım–Aralık 2026); Gemini (Google, Flash/Pro, Kasım–Aralık 2026).")
+YZ_AMAC = ("Yazılım geliştirme (ESP32 kart yazılımı ve Python veri işleme, eğitim ve arayüz kodlarının yazımı, "
+           "hata ayıklama ve test yazımı), veri raporu betiğinin hazırlanması, İngilizce kaynakların özetlenmesi ve "
+           "proje raporu metninin taslak hâlinde yazılması ile dil düzenlemesi.")
+YZ_KAPSAM = ("Yöntem bölümünde anlatılan yazılımların önemli bir kısmı ÜYZ desteğiyle yazılmış ve düzeltilmiştir. Giriş "
+             "bölümündeki kaynak taraması ile raporun tüm bölümlerinin metin taslağında ÜYZ’den yararlanılmıştır. Deney "
+             "düzeneğinin kurulması, kartların yerleşimi ve ölçümleri, 60 denemenin kaydedilmesi, modellerin eğitilip "
+             "çalıştırılması ve sonuçların yorumlanması proje ekibi tarafından yapılmıştır.")
+YZ_INSAN = ("ÜYZ’nin önerdiği kodlar gerçek ESP32 kartlar üzerinde denenmiş; geçersiz alt taşıyıcılar, kazanç (AGC) "
+            "sıçramaları ve kart yerleşimi gibi sorunlar ekip ölçümleriyle bulunup düzeltilmiştir. Rapordaki bütün sayılar "
+            "ekibin kendi kayıtlarından betiklerle yeniden hesaplanmış, kaynakların tamamı yayımlandıkları yerden bağımsız "
+            "olarak doğrulanmış, doğrulanamayan kaynaklar çıkarılmıştır. Metin taslakları ekip tarafından okunup düzenlenmiştir.")
 
 PROJE_ADI = "Kamerasız Göz: Çift Alıcılı Wi-Fi Kanal Durum Bilgisiyle Mahremiyet Dostu Düşme Tespiti"
 
@@ -151,6 +166,7 @@ for el in list(govde):
 for sec in doc.sections:
     sec.top_margin = sec.bottom_margin = sec.left_margin = sec.right_margin = Cm(2.5)
 
+# Sayfa numarası şablonun alt bilgisinde zaten var.
 normal = doc.styles["Normal"]
 normal.font.name = "Times New Roman"
 normal.font.size = Pt(12)
@@ -309,6 +325,13 @@ assert len(PROJE_ADI.replace(":", "").split()) <= 15, "Proje adı 15 kelimeyi ge
 # =====================================================================
 # ÖZET
 # =====================================================================
+p = _p(once=6, sonra=4)
+_font(p.add_run("Yapay Zekâ Araçları Kullanım Beyanı:"), 12, kalin=True)
+paragraf(YZ_ARACLAR, kalin_on="Kullanılan araçlar: ")
+paragraf(YZ_AMAC, kalin_on="Kullanım amacı: ")
+paragraf(YZ_KAPSAM, kalin_on="Kullanım kapsamı: ")
+paragraf(YZ_INSAN, kalin_on="İnsan müdahalesi: ")
+
 baslik1("Özet")
 OZET = (
     "Bu projede, kamera, mikrofon veya giyilebilir sensör kullanmadan yalnızca Wi-Fi Kanal Durum Bilgisi (CSI) "
@@ -366,6 +389,21 @@ madde("Hafif ve gerçek zamanlı yapay zekâ: ",
       "Hedef, sıradan bir bilgisayarda bile gerçek zamanlı çalışan hafif modeller (Random Forest ve 1D-CNN) "
       "geliştirmek, bunları karşılaştırmak ve hangi verinin başarımı en çok artıracağını öğrenme eğrisiyle belirlemektir.")
 
+paragraf("Projenin başarısı Tablo 1’deki ölçülebilir hedeflerle değerlendirilmiştir. Hedeflere ulaşılma durumu Sonuç ve "
+         "Tartışma bölümünde (Tablo 15) verilmiştir.")
+tablo(
+    "Projenin ölçülebilir hedefleri",
+    ["Hedef", "Ölçüt", "Hedef değer"],
+    [
+        ["H1. Güvenilir kayıt", "Paket hızı ve kayıp paket oranı", "≥ 90 Hz, kayıp ≤ %2"],
+        ["H2. Varlık tespiti", "Boş oda sınıfının doğru ayrılma oranı", "≥ %95"],
+        ["H3. Düşme ayrımı", "Düşme AUC değeri (yanlış alarm ≤ %10 iken)", "≥ 0,75"],
+        ["H4. Düşme yakalama", "Düşme duyarlılığı (yanlış alarm ≤ %10 iken)", "≥ %80"],
+        ["H5. Gerçek zamanlılık", "Pencere başına çıkarım süresi", "< 500 ms (karar adımı)"],
+        ["H6. Düşük maliyet", "Toplam donanım maliyeti", "< 1000 TL"],
+    ],
+)
+
 # =====================================================================
 # GİRİŞ
 # =====================================================================
@@ -375,7 +413,10 @@ paragraf(
     "nedenidir; her yıl yaklaşık 684.000 kişi düşme sonucu yaşamını yitirmekte ve en yüksek ölüm oranı 60 yaş üstünde "
     "görülmektedir (World Health Organization [WHO], 2021). Yalnız yaşayan bir yaşlının düştükten sonra uzun süre yerde "
     "kalması müdahaleyi geciktirerek riski artırmaktadır. Bu nedenle düşmenin, kişinin mahremiyetine dokunmadan ve "
-    "kişiden bir şey takmasını beklemeden algılanması önemli bir ihtiyaçtır."
+    "kişiden bir şey takmasını beklemeden algılanması önemli bir ihtiyaçtır. Türkiye’de 65 yaş ve üzeri nüfus 2024 "
+    "yılında 9.112.298 kişiye ulaşmış, toplam nüfus içindeki payı 2019’daki %9,1’den %10,6’ya yükselmiştir (Türkiye "
+    "İstatistik Kurumu [TÜİK], 2025). Nüfus yaşlandıkça evde bağımsız yaşayan yaşlıların güvenliğini düşük maliyetle "
+    "sağlayan çözümlere duyulan ihtiyaç da artmaktadır."
 )
 paragraf(
     "Wi-Fi sinyallerinin yalnızca iletişim için değil, ortamdaki insan hareketini temassız algılamak için de "
@@ -410,7 +451,7 @@ paragraf(
     "alarm oranını kanıtlamaya yetmediğini belirtmiştir."
 )
 paragraf(
-    "Tablo 1’de görüldüğü gibi incelenen çalışmalarda (i) ikinci bir ESP32 alıcının ağ trafiğini bozmadan pasif "
+    "Tablo 2’de görüldüğü gibi incelenen çalışmalarda (i) ikinci bir ESP32 alıcının ağ trafiğini bozmadan pasif "
     "dinleyici olarak kullanılıp iki hatlı yönden bağımsız düşme tespitine uygulanması, (ii) düşmeye benzeyen günlük "
     "hareketlerin (oturma, yatma, eğilme, ani durma) “zor negatif” olarak veri setine bilinçli biçimde konulması, "
     "(iii) odadan çıkış ile düşme sonrası hareketsizliğin statik profil kilidiyle ayrılması ve (iv) aynı denemenin "
@@ -458,7 +499,7 @@ paragraf(
     f"Ölçümler {ondalik(config.ODA_BOYUT[0], 1)} m × {ondalik(config.ODA_BOYUT[1], 1)} m boyutlu bir oda içinde yapılmıştır. Kartlar, "
     "insan gövdesinin ortasına denk gelecek şekilde yerden 0,9 m yükseklikte, antenleri metal yüzeylerden uzak ve "
     "birbirine paralel olacak biçimde üçgen düzende yerleştirilmiştir. Verici–RX1 ve verici–RX2 uzaklıkları 1,5 m, "
-    "RX1–RX2 uzaklığı 1,0 m’dir (Şekil 2). Düşme denemeleri kalın bir jimnastik minderi üzerinde yapılmıştır."
+    "RX1–RX2 uzaklığı 1,0 m’dir (Şekil 2). Düşme denemeleri kalın bir jimnastik minderi üzerinde yapılmıştır. Kullanılan donanım ve maliyeti Tablo 3’te verilmiştir."
 )
 sekil(S_KURULUM, "Deney odasında üç ESP32 kartının yerleşimi ve her hattın birinci Fresnel bölgesi (2,437 GHz).", 11.0)
 madde("Verici (TX): ",
@@ -487,7 +528,7 @@ tablo(
 
 baslik2("Kart üzerinde süzgeçleme")
 paragraf(
-    "Alıcı kartlar her CSI ölçümünü bilgisayara göndermeden önce Tablo 3’teki süzgeçlerden geçirir. Her süzgecin attığı "
+    "Alıcı kartlar her CSI ölçümünü bilgisayara göndermeden önce Tablo 4’teki süzgeçlerden geçirir. Her süzgecin attığı "
     "paket sayısı beş saniyede bir durum satırıyla raporlanır; böylece kayıt sırasında veri kalitesi izlenebilir. Ayrıca "
     "üç kartta da, döngü beş saniye takılırsa kartı yeniden başlatan bir bekçi (watchdog) zamanlayıcısı vardır."
 )
@@ -525,7 +566,7 @@ paragraf(
     "Veriler, proje kapsamında geliştirilen rehberli kayıt aracıyla toplanmıştır. Araç her denemede sesli “başla” "
     "uyarısı verir, 6,0 saniye (alıcı başına yaklaşık 600 paket) boyunca iki alıcıyı eş zamanlı kaydeder ve dosyayı "
     "sınıf__kişi__oda__tekrar biçiminde adlandırır. Her alt sınıftan 10 deneme olmak üzere toplam 60 deneme kaydedilmiştir. "
-    "Sınıflar ve uygulama biçimi Tablo 4’te verilmiştir. Günlük hayatta düşmeyle karışabilecek hareketler, modelin "
+    "Sınıflar ve uygulama biçimi Tablo 5’te verilmiştir. Günlük hayatta düşmeyle karışabilecek hareketler, modelin "
     "yanlış alarm üretip üretmediğini sınamak için “zor negatif” olarak bilinçli biçimde veri setine konulmuştur."
 )
 tablo(
@@ -563,7 +604,7 @@ paragraf(
     "elde edilmiştir. Eğitimde aynı gerçek kayıtlardan 13 kaydırmayla daha fazla pencere üretilmiş (465 eğitim penceresi), "
     "test ise her zaman standart pencerelerle yapılmıştır. Her pencerede iki alıcının hareket enerjisi karşılaştırılmış; "
     "hareketi daha güçlü gören alıcı “baskın hat”, diğeri “yardımcı hat” olarak sıralanmıştır. Böylece bir hatta paralel "
-    "gerçekleşen düşme diğer hat tarafından öne çıkarılır. Random Forest için çıkarılan öznitelikler Tablo 5’te verilmiştir."
+    "gerçekleşen düşme diğer hat tarafından öne çıkarılır. Random Forest için çıkarılan öznitelikler Tablo 6’da verilmiştir."
 )
 tablo(
     "Random Forest modeli için çıkarılan 54 çift hat özniteliği",
@@ -587,7 +628,7 @@ paragraf(
     "İki farklı yaklaşım karşılaştırılmıştır. (1) Random Forest: 500 karar ağacı, yaprak başına en az 2 örnek ve her "
     "ağacın kendi örneklemine göre dengelenen sınıf ağırlığı (balanced subsample) kullanılmıştır; bu sayede az sayıdaki "
     "düşme örneği her ağaçta eşit söz hakkı alır. (2) 1D-CNN: 102 kanallı (51 baskın + 51 yardımcı) normalize zaman "
-    "serisini doğrudan işleyen, yaklaşık 86 bin parametreli hafif bir evrişimli ağdır (Tablo 6). Aşırı öğrenmeyi önlemek "
+    "serisini doğrudan işleyen, yaklaşık 86 bin parametreli hafif bir evrişimli ağdır (Tablo 7). Aşırı öğrenmeyi önlemek "
     "için zaman kaydırma, genlik ölçekleme, Gauss gürültüsü ve %10 rastgele alt taşıyıcı maskeleme ile veri artırma; "
     "AdamW (öğrenme oranı 0,002), kosinüs öğrenme oranı planlaması (45 tur) ve sınıf ağırlıklı çapraz entropi kaybı "
     "kullanılmıştır. Modeller Python ortamında scikit-learn ve PyTorch kütüphaneleriyle geliştirilmiştir."
@@ -646,19 +687,12 @@ paragraf(
     "denemelerinin %40, %60, %80 ve %100’ü kullanılarak öğrenme eğrisi çıkarılmıştır. Tüm analizler proje kapsamında "
     "yazılan Python betikleriyle yapılmıştır."
 )
-paragraf(
-    "Yazılımın hata ayıklama ve kod düzenleme aşamalarında, İngilizce kaynakların "
-    "anlaşılmasında ve bu raporun dil düzenlemesinde üretken yapay zekâ araçlarından yardım alınmıştır. Düzeneğin "
-    "kurulması, kayıtların toplanması, modellerin eğitilmesi ve raporlanan tüm ölçümler proje ekibine aittir; "
-    "rapordaki bütün sayılar proje verilerinden betiklerle yeniden üretilebilir.",
-    kalin_on="Yapay zekâ araçlarının kullanımı: ",
-)
 
 # =====================================================================
 # İŞ-ZAMAN ÇİZELGESİ (şablondaki tablo yapısı)
 # =====================================================================
-baslik1("Proje İş-Zaman Çizelgesi", yeni_sayfa=True)
-paragraf("Projenin aylık iş paketleri ve gerçekleşme zamanları Tablo 7’de verilmiştir.")
+baslik1("Proje İş-Zaman Çizelgesi")
+paragraf("Projenin aylık iş paketleri ve gerçekleşme zamanları Tablo 8’de verilmiştir.")
 TABLO_NO[0] += 1
 p = _p(WD_ALIGN_PARAGRAPH.LEFT, 6, 3, True)
 _font(p.add_run(f"Tablo {TABLO_NO[0]}. "), 11, kalin=True)
@@ -723,7 +757,7 @@ tablo(
     ],
 )
 paragraf(
-    "Tablo 8’de görüldüğü gibi 60 denemenin tamamı kalite denetiminden geçmiş, birebir kopya dosya bulunmamıştır. "
+    "Tablo 9’da görüldüğü gibi 60 denemenin tamamı kalite denetiminden geçmiş, birebir kopya dosya bulunmamıştır. "
     "RX2’nin 100 Hz’in biraz üzerinde görünmesi, pasif dinleyicinin ayıklanamayan az sayıda yeniden iletim paketini "
     "yakalamasından kaynaklanmaktadır; eğitimde RX2 dizisi RX1 zaman eksenine yeniden örneklendiği için bu durum "
     "sonuçları etkilememektedir. Paket bazlı AGC düzeltmesi uygulandığında boş oda arka plan dalgalanmasının yaklaşık "
@@ -743,7 +777,7 @@ sekil(os.path.join(SEKIL, "03_hareket_enerjisi_egrileri.png"),
       "Sınıflara göre hareket enerjisi eğrileri (gerçek kayıtlar).", 15.0)
 tablo(
     "Sınıflara göre ortalama fiziksel özellikler (60 deneme, 277 pencere)",
-    ["Sınıf", "Birleşik tepe enerjisi", "RX2 tepe enerjisi", "Yüksek enerji süresi (s)", "6–10 Hz bant enerjisi",
+    ["Sınıf", "Birleşik tepe enerjisi", "Yardımcı hat tepe enerjisi", "Yüksek enerji süresi (s)", "6–10 Hz bant enerjisi",
      "Son 1 s hareket oranı"],
     [
         ["Boş oda", "0,866", "0,545", "2,951", "0,288*", "0,793"],
@@ -758,7 +792,7 @@ tablo(
     not_metni="*Boş odada hareket olmadığından normalize 6–10 Hz bandı düz gürültü spektrumunu yansıtır.",
 )
 paragraf(
-    "Tablo 9’a göre düşme sınıfı en yüksek birleşik tepe enerjisine (3,780), en yüksek RX2 enerjisine (2,693), en kısa "
+    "Tablo 10’a göre düşme sınıfı en yüksek birleşik tepe enerjisine (3,780), en yüksek yardımcı hat enerjisine (2,693), en kısa "
     "yüksek enerji süresine (0,660 s), hareket sınıfları içinde en yüksek 6–10 Hz bant enerjisine (0,084) ve en düşük son "
     "1 saniye hareket oranına (0,320) sahiptir. Varyans analizine (ANOVA) göre üç sınıfı en iyi ayıran öznitelikler baskın "
     "hattın taşıyıcı korelasyonu (F = 2158,1) ve birinci temel bileşenin açıkladığı varyanstır (F = 1609,0). Düşmeyi "
@@ -766,19 +800,18 @@ paragraf(
     "hattın PC1 basıklığı (F = 23,9) ve ikinci alıcının yüksek enerji süresidir (F = 23,1)."
 )
 
-baslik2("Sınıf yapısının seçimi (pilot aşama)")
+baslik2("Sınıf yapısının seçimi")
 paragraf(
-    "Pilot aşamada altı alt sınıf ayrı ayrı sınıflandırıldığında makro F1, Random Forest’ta %41,1, 1D-CNN’de %45,1 "
-    "olarak ölçülmüştür. Karmaşıklık matrislerinde hataların çoğunun düşmeden değil, oturma, yatma ve “diğer” "
-    "hareketlerinin birbirine karışmasından kaynaklandığı görülmüştür. Bu nedenle bu hareketler “normal hareket” "
-    "sınıfında birleştirilmiş ve üç sınıflı yapıya (boş oda, normal hareket, düşme) geçilmiştir. Aynı pilot aşamada "
-    "18 tek alıcılı eski kayıt veri setinden çıkarılıp yalnız çift alıcılı kayıtlarla eğitim yapıldığında Random Forest "
-    "yanlış alarm oranı %11,5’ten %4,1’e inmiştir."
+    "Aynı 277 pencere ve aynı Random Forest modeliyle (en olası sınıf kuralı, 5 katlı deneme bazlı çapraz doğrulama, "
+    "5 tekrar) altı alt sınıf ayrı ayrı sınıflandırıldığında doğruluk %53,7 ± 2,0, makro F1 %42,3 ± 2,0 olmuştur. "
+    "Hataların çoğu düşmeden değil, oturma, yatma ve “diğer” hareketlerinin birbirine karışmasından kaynaklanmıştır. "
+    "Bu hareketler “normal hareket” sınıfında birleştirildiğinde (üç sınıf) doğruluk %87,4 ± 0,6, makro F1 "
+    "%67,3 ± 2,1’e yükselmiştir. Bu nedenle sonraki analizlerde üç sınıflı yapı (boş oda, normal hareket, düşme) kullanılmıştır."
 )
 
 baslik2("Model sonuçları")
 paragraf(
-    "Üç sınıflı yapıda, deneme bazlı 5 katlı çapraz doğrulamanın 5 tekrarlı sonuçları Tablo 10’da verilmiştir. "
+    "Üç sınıflı yapıda, deneme bazlı 5 katlı çapraz doğrulamanın 5 tekrarlı sonuçları Tablo 11’de verilmiştir. "
     "“Önceki düzen” sabit sınıf ağırlıklı (düşme ×10) ve en olası sınıf kuralıyla karar veren Random Forest’ı, "
     "“yeni düzen” ise dengeli Random Forest, veri artırma ve öğrenilen düşme eşiğini göstermektedir."
 )
@@ -796,7 +829,7 @@ tablo(
     not_metni=f"Yeni düzende seçilen ortalama düşme eşiği {ondalik(YENI['esik'][0], 2)}’dir.",
 )
 paragraf(
-    "Kaydedilen son modellerin (tek bölme, tohum 0) Random Forest ve 1D-CNN karşılaştırması Tablo 11’de, "
+    "Kaydedilen son modellerin (tek bölme, tohum 0) Random Forest ve 1D-CNN karşılaştırması Tablo 12’de, "
     "karmaşıklık matrisleri Şekil 5’te verilmiştir. Boş oda sınıfı her iki modelde de hatasız ayrılmıştır."
 )
 tablo(
@@ -825,7 +858,7 @@ tablo(
     boyut=9,
 )
 paragraf(
-    "Tablo 12’ye göre eski 18 kayıt eklendiğinde düşme duyarlılığı %45,5’ten %32,3’e, düşme AUC değeri 0,783’ten "
+    "Tablo 13’e göre eski 18 kayıt eklendiğinde düşme duyarlılığı %45,5’ten %32,3’e, düşme AUC değeri 0,783’ten "
     "0,745’e düşmüştür. Eski kayıtlarda 38–63 numaralı alt taşıyıcıların genliği yeni kayıtlara göre çok düşüktür "
     "(ortalama mutlak profil farkı 0,366)."
 )
@@ -844,7 +877,7 @@ tablo(
     boyut=10,
 )
 paragraf(
-    "Tablo 13 ve Şekil 6’da görüldüğü gibi eğitimdeki düşme denemesi arttıkça düşme AUC değeri 0,719’dan 0,805’e, "
+    "Tablo 14 ve Şekil 6’da görüldüğü gibi eğitimdeki düşme denemesi arttıkça düşme AUC değeri 0,719’dan 0,805’e, "
     "eşikli düşme duyarlılığı %25,3’ten %47,5’e yükselmiştir; eğri henüz doymamıştır (eğim yaklaşık +0,017 AUC / düşme "
     "denemesi)."
 )
@@ -876,10 +909,9 @@ madde("Ucuz donanım doğru ön işlemeyle güvenilir bir sensöre dönüşmekte
       "alt taşıyıcıların ayıklanması ve AGC düzeltmesiyle 60 denemenin tamamı %0 kayıpla ve yaklaşık 100 Hz’de "
       "kaydedilmiş, boş oda gürültüsü yaklaşık 7 kat azalmıştır.")
 madde("İkinci alıcı ayırt ediciliğe doğrudan katkı yapmaktadır. ",
-      "Düşmeyi normal hareketten ayıran en güçlü üç öznitelikten ikisinin ikinci alıcıya ait olması ve düşmede RX2 "
-      "enerjisinin “diğer” hareketlere göre belirgin biçimde yükselmesi (2,693’e karşı 2,006), iki hatlı üçgen düzenin "
-      "tek hatta görülemeyen bilgiyi yakaladığını göstermektedir. Pilot aşamada tek alıcılı kayıtların çıkarılmasıyla "
-      "yanlış alarmın %11,5’ten %4,1’e inmesi de aynı yönde bir bulgudur.")
+      "Düşmeyi normal hareketten ayıran en güçlü üç öznitelikten ikisinin ikinci alıcıya ait olması ve düşmede yardımcı "
+      "hat enerjisinin “diğer” hareketlere göre belirgin biçimde yükselmesi (2,693’e karşı 2,006), iki hatlı üçgen düzenin "
+      "tek hatta görülemeyen bilgiyi yakaladığını göstermektedir.")
 madde("Yalnız doğruluğa bakmak yanıltıcıdır. ",
       "Ağırlıksız Random Forest’ın en olası sınıf kuralıyla %88,4 doğruluğa ulaşırken düşmelerin yalnızca %12,1’ini "
       "yakalaması, dengesiz acil durum verisinde doğruluğun tek başına anlamsız olduğunu göstermiştir. Eşiğin çapraz "
@@ -903,6 +935,35 @@ madde("Eski kayıtlar bilinçli olarak dışarıda bırakılmalıdır. ",
       "düşmesi, daha çok verinin her zaman daha iyi olmadığını; kayıt koşullarının tutarlılığının en az veri miktarı "
       "kadar önemli olduğunu göstermiştir. Bu bulgu, Chen, Zhou ve Lin’in (2023) vurguladığı ortam değişimi sorununun "
       "küçük ölçekli bir örneğidir.")
+tablo(
+    "Hedeflere ulaşılma durumu",
+    ["Hedef", "Hedef değer", "Gerçekleşen", "Durum"],
+    [
+        ["H1. Güvenilir kayıt", "≥ 90 Hz, kayıp ≤ %2", f"{ondalik(OZ['rx1_hz']['ort'], 1)} Hz, kayıp %0", "Ulaşıldı"],
+        ["H2. Varlık tespiti", "≥ %95", "%100 (her iki model)", "Ulaşıldı"],
+        ["H3. Düşme ayrımı", "AUC ≥ 0,75", f"{ondalik(YENI['auc'][0])} ± {ondalik(YENI['auc'][1])}", "Ulaşıldı"],
+        ["H4. Düşme yakalama", "≥ %80", f"{yuzde(YENI['duyarlilik'][0])} ± {yuzde(YENI['duyarlilik'][1]).lstrip('%')}",
+         "Ulaşılamadı"],
+        ["H5. Gerçek zamanlılık", "< 500 ms", "1D-CNN 0,87 ms; RF 42,64 ms", "Ulaşıldı"],
+        ["H6. Düşük maliyet", "< 1000 TL", "~910 TL", "Ulaşıldı"],
+    ],
+    boyut=10,
+)
+paragraf(
+    "Tablo 15’te görüldüğü gibi altı hedeften beşine ulaşılmıştır. Düşme duyarlılığı hedefine (H4) ulaşılamamasının "
+    "temel nedeni düşme sınıfının yalnızca 10 denemeden oluşmasıdır; öğrenme eğrisi (Tablo 14) düşme denemesi arttıkça "
+    "duyarlılığın düzenli olarak yükseldiğini göstermektedir. Bu nedenle sistem bu aşamada tek başına bir alarm cihazı "
+    "olarak değil, araştırma prototipi olarak değerlendirilmelidir."
+)
+paragraf(
+    "Sistem kamera ve mikrofon içermediği, görüntü ya da ses kaydetmediği ve tüm işlemleri evdeki bilgisayarda yaptığı "
+    "için düşmelerin en sık yaşandığı banyo ve yatak odasında da kullanılabilir. Yaklaşık 910 TL’lik donanımı, "
+    "giyilebilir cihazların aksine kullanıcıdan şarj etme ya da takma gibi bir davranış beklememesi ve yalnızca standart "
+    "Wi-Fi donanımı kullanması, yaşlanan nüfusta evde yalnız yaşayan bireyler, bakım evleri ve hastane odaları için "
+    "yaygınlaştırılabilir bir çözüm olma potansiyeli taşımaktadır. Yazılımın tamamının açık kaynaklı kütüphanelerle "
+    "geliştirilmesi ve modelin hafif olması, aynı yöntemin farklı odalara düşük maliyetle uygulanmasını kolaylaştırmaktadır.",
+    kalin_on="Potansiyel etki ve yaygınlaştırma: ",
+)
 paragraf(
     "(i) Kayıtların tamamı tek kişi ve tek odada alındığından modelin yeni kişilere ve yeni odalara "
     "genellemesi henüz ölçülememiştir; sunulan sonuçlar aynı kişi ve odadaki yeni denemelere aittir. (ii) Düşme sınıfı "
@@ -974,6 +1035,7 @@ kaynaklar = [
     "Networking (MobiCom ’15) (pp. 65–76). ACM.",
     "Wang, Y., Wu, K., & Ni, L. M. (2017). WiFall: Device-free fall detection by wireless networks. IEEE Transactions "
     "on Mobile Computing, 16(2), 581–594.",
+    "Türkiye İstatistik Kurumu. (2025). İstatistiklerle yaşlılar, 2024 [Haber bülteni]. https://data.tuik.gov.tr",
     "World Health Organization. (2021). Falls [Fact sheet]. https://www.who.int/news-room/fact-sheets/detail/falls",
     "Yang, J., Chen, X., Zou, H., Lu, C. X., Wang, D., Sun, S., & Xie, L. (2023). SenseFi: A library and benchmark on "
     "deep-learning-empowered WiFi human sensing. Patterns, 4(3), 100703.",
@@ -983,6 +1045,7 @@ kaynaklar = [
     "CSI from commodity WiFi devices. In Inclusive Smart Cities and e-Health (ICOST 2015). Springer. "
     "https://doi.org/10.1007/978-3-319-19312-0_15",
 ]
+kaynaklar.sort(key=str.casefold)
 for k in kaynaklar:
     p = _p(sonra=4)
     p.paragraph_format.left_indent = Cm(1.0)
@@ -994,18 +1057,19 @@ for k in kaynaklar:
 # =====================================================================
 baslik1("Ekler", yeni_sayfa=True)
 paragraf(
-    "Sayfa sınırını aşmamak için kaynak kodları, ayrıntılı deney çıktıları ve imzalı onam formları başvuru sisteminin "
-    "EK BELGELER bölümüne yüklenmiştir. Eklerin listesi Tablo 14’te verilmiştir; Ek 1 bir sonraki sayfadadır."
+    "Sayfa sınırını aşmamak için kaynak kodları ve ayrıntılı veri raporu başvuru sisteminin EK BELGELER bölümüne tek "
+    "bir PDF dosyası olarak yüklenmiştir. İmzalı onam formları kişisel bilgi içerdiğinden yüklenmemiş, istendiğinde "
+    "sunulmak üzere saklanmaktadır. Eklerin listesi Tablo 16’da verilmiştir; Ek 1 bir sonraki sayfadadır."
 )
 tablo(
     "Ekler ve EK BELGELER bölümüne yüklenen dosyalar",
     ["Ek", "Adı", "İçerik", "Yer"],
     [
-        ["Ek 1", "Aydınlatılmış onam formu", "Gönüllü ve veli onam formu örneği; imzalı kopyalar", "Rapor + EK BELGELER"],
-        ["Ek 2", "Kaynak kodları", "Üç kartın yazılımı, ön işleme, eğitim, canlı karar motoru ve arayüz", "EK BELGELER"],
-        ["Ek 3", "Ayrıntılı veri raporu", "Kalite denetimi, öznitelik analizi, eski kayıt deneyi, öğrenme eğrisi, "
-         "model çıktıları", "EK BELGELER"],
-        ["Ek 4", "Deney ortamı görselleri", "Düzenek fotoğrafları ve canlı arayüz ekran görüntüleri", "EK BELGELER"],
+        ["Ek 1", "Aydınlatılmış onam formu", "Gönüllü ve veli onam formu örneği", "Rapor (imzalı kopyalar saklanıyor)"],
+        ["Ek 2", "Ayrıntılı veri raporu", "Kalite denetimi, sinyal imzaları, öznitelik analizi, eski kayıt deneyi, "
+         "öğrenme eğrisi, model sonuçları", "EK BELGELER"],
+        ["Ek 3", "Kaynak kodları", "Üç kartın yazılımı, ön işleme ve öznitelikler, model eğitimi, canlı karar motoru",
+         "EK BELGELER"],
     ],
     boyut=9,
 )
@@ -1046,3 +1110,10 @@ doc.save(CIKTI)
 print(f"Kaydedildi: {CIKTI}")
 print(f"Özet: {_kelime} kelime | Proje adı: {len(PROJE_ADI.replace(':', '').split())} kelime | "
       f"Tablo: {TABLO_NO[0]} | Şekil: {SEKIL_NO[0]}")
+
+# Başvuru sistemindeki metin alanları için kopyala-yapıştır dosyası
+with open(os.path.join(KOK, "rapor", "tybs_giris_metinleri.txt"), "w", encoding="utf-8") as f:
+    f.write("PROJE ADI (sisteme BÜYÜK harflerle, en fazla 15 kelime):\n")
+    f.write(PROJE_ADI.replace("i", "İ").replace("ı", "I").upper().replace("Wİ-Fİ", "WI-FI") + "\n\n")
+    f.write("ANAHTAR KELİMELER (en fazla 5):\nWi-Fi CSI; düşme tespiti; ESP32; makine öğrenmesi; mahremiyet\n\n")
+    f.write(f"PROJE ÖZETİ ({_kelime} kelime, formül içermez):\n{OZET}\n")
