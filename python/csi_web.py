@@ -28,11 +28,13 @@ import config
 import csi_ortak as co
 from motor import Motor
 
-KLASOR = os.path.dirname(os.path.abspath(__file__))
-WEB = os.path.join(KLASOR, "web")
-OLAY_DOSYA = os.path.join(KLASOR, "olaylar_arayuz.csv")
+KLASOR = config.UYGULAMA_KLASORU
+WEB = os.path.abspath(config.WEB_KLASORU)
+OLAY_DOSYA = config.OLAY_DOSYA
 TURLER = {".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
-          ".css": "text/css; charset=utf-8", ".json": "application/json"}
+          ".css": "text/css; charset=utf-8", ".json": "application/json", ".png": "image/png",
+          ".svg": "image/svg+xml", ".ico": "image/x-icon"}
+MAKS_GOVDE = 4096
 ALARMLAR = {"dusme": "DÜŞME ALGILANDI", "acil": "KİŞİ KALKAMADI", "hareketsiz": "UZUN SÜREDİR HAREKETSİZ"}
 
 
@@ -42,12 +44,15 @@ class Paylasim:
         self.son = "{}"
         self.son_isi = None
         self.kalibre_iste = False
+        self.kapaniyor = False
         self.ayar = json.dumps({
             "oda": config.ODA_BOYUT, "verici": config.VERICI_KONUM, "alici": config.ALICI_KONUM,
             "alici2": getattr(config, "ALICI2_KONUM", (2.8, 0.4, 0.9)),
             "tasiyici": len(config.AKTIF_TASIYICILAR), "fs": config.FS,
-            "siniflar": [[s, config.SINIF_ADLARI.get(s, s)] for s in config.SINIFLAR],
+            "siniflar": [list(x) for x in getattr(config, "KAYIT_SINIFLARI", [])]
+                        or [[s, config.SINIF_ADLARI.get(s, s)] for s in config.SINIFLAR],
             "telegram": bool(config.TELEGRAM_TOKEN and config.TELEGRAM_CHAT_ID),
+            "surum": getattr(config, "SURUM", ""),
         })
 
 
@@ -65,12 +70,15 @@ class Kayitci:
     def baslat(self, sinif, kisi, oda, adet, sure=config.KAYIT_SURESI_SN, ara=4.0):
         if self.aktif:
             return "Zaten bir kayıt sürüyor"
-        if sinif not in config.SINIFLAR:
+        if sinif not in getattr(config, "SINIF_ESLEME", {s: s for s in config.SINIFLAR}):
             return "Geçersiz sınıf"
         temiz = lambda s: re.sub(r"[^a-z0-9_]", "", s.lower().replace("ı", "i").replace("ş", "s").replace("ğ", "g")
                                  .replace("ü", "u").replace("ö", "o").replace("ç", "c"))[:24]
         kisi, oda = temiz(kisi) or "kisi1", temiz(oda) or "oda1"
-        adet = max(1, min(100, int(adet)))
+        try:
+            adet = max(1, min(100, int(adet)))
+        except (TypeError, ValueError):
+            return "Deneme sayısı geçersiz"
         self.aktif, self.dur_iste = True, False
         threading.Thread(target=self._calis, args=(sinif, kisi, oda, adet, sure, ara), daemon=True).start()
         return None
@@ -102,7 +110,8 @@ class Kayitci:
         os.makedirs(klasor, exist_ok=True)
         mevcut = len([f for f in os.listdir(klasor)
                       if f.startswith(f"{sinif}__{kisi}__") and not f.endswith(".rx2.csv")])
-        self.durum = {"aktif": True, "sinif": sinif, "ad": config.SINIF_ADLARI.get(sinif, sinif), "kisi": kisi, "oda": oda,
+        ad_tablo = dict(getattr(config, "KAYIT_SINIFLARI", [])) or config.SINIF_ADLARI
+        self.durum = {"aktif": True, "sinif": sinif, "ad": ad_tablo.get(sinif, sinif), "kisi": kisi, "oda": oda,
                       "adet": adet, "i": 0, "faz": "hazir", "kalan": 0, "sonuc": [], "mevcut": mevcut}
         try:
             for i in range(adet):
@@ -119,6 +128,10 @@ class Kayitci:
                     satirlar, self.satirlar = self.satirlar, None
                     satirlar2, self.satirlar2 = self.satirlar2, None
                 if self.dur_iste:
+                    break
+                if not satirlar:
+                    self._yaz(faz="hata", mesaj="Karttan veri gelmedi (alıcı bağlı mı?)")
+                    print("[KAYIT] HATA: kayıt süresince hiç örnek gelmedi, deneme atlandı")
                     break
                 hz = len(satirlar) / sure
                 kayip = 1 - len(satirlar) / (satirlar[-1][1] - satirlar[0][1] + 1) if len(satirlar) > 1 else 1
@@ -164,9 +177,13 @@ class Bildirici:
                 self.gonder = telegram_gonder
             except Exception as e:                       # requests yoksa vb.
                 print("Telegram devre dışı:", e)
-        if not os.path.exists(OLAY_DOSYA):
-            with open(OLAY_DOSYA, "w", newline="", encoding="utf-8") as f:
-                csv.writer(f).writerow(["zaman", "olay", "tepeden_sonra_sn", "hareketsiz_sn", "skor", "ortam_izi", "hz", "sahte"])
+        self.son_gonderim = {}
+        try:
+            if not os.path.exists(OLAY_DOSYA):
+                with open(OLAY_DOSYA, "w", newline="", encoding="utf-8") as f:
+                    csv.writer(f).writerow(["zaman", "olay", "tepeden_sonra_sn", "hareketsiz_sn", "skor", "ortam_izi", "hz", "sahte"])
+        except OSError as e:
+            print(f"UYARI: olay dosyası oluşturulamadı ({e})")
 
     def kontrol(self, p, motor):
         d = p.get("durum")
@@ -177,10 +194,15 @@ class Bildirici:
             return
         simdi = time.time()
         tepe = round(simdi - motor.dusme_tepe_t, 1) if d == "dusme" and motor.dusme_tepe_t else ""
-        with open(OLAY_DOSYA, "a", newline="", encoding="utf-8") as f:
-            csv.writer(f).writerow([datetime.now().isoformat(timespec="seconds"), d, tepe, p.get("hareketsiz_sn"),
-                                    p.get("skor"), p.get("profil"), p.get("hz"), int(self.sahte)])
-        if self.gonder:
+        try:
+            with open(OLAY_DOSYA, "a", newline="", encoding="utf-8") as f:
+                csv.writer(f).writerow([datetime.now().isoformat(timespec="seconds"), d, tepe, p.get("hareketsiz_sn"),
+                                        p.get("skor"), p.get("profil"), p.get("hz"), int(self.sahte)])
+        except OSError as e:
+            print(f"UYARI: olay kaydedilemedi ({e})")
+        # Aynı alarm türü BILDIRIM_BEKLEME_SN içinde tekrar gönderilmez (titreşen durumda telefon susmaz sorunu)
+        if self.gonder and simdi - self.son_gonderim.get(d, 0.0) >= config.BILDIRIM_BEKLEME_SN:
+            self.son_gonderim[d] = simdi
             self.gonder(f"⚠️ Kamerasız Göz: {ALARMLAR[d]}\n{p.get('alt', '')}\n{datetime.now():%H:%M:%S}")
 
 
@@ -213,10 +235,35 @@ def rx2_izleyici(durum_rx2, haric_port, port2_arg, dur):
                 denenen_bos[prt] = time.time()
 
 
+def _yeniden_baglan(eski, dur):
+    """RX1 USB kablosu çıkıp takılırsa sunucuyu kapatmadan aynı porta yeniden bağlanır."""
+    port = getattr(eski, "port", None)
+    eski.kapat()
+    while not dur.is_set():
+        time.sleep(3.0)
+        try:
+            yeni = co.SeriKaynak(port, on_ek="CSI,") if port else co.kaynak_ac(False)
+            print(f"[RX1] Yeniden bağlandı: {getattr(yeni, 'port', '?')}")
+            return yeni
+        except SystemExit:
+            try:
+                yeni = co.kaynak_ac(False)          # kart başka COM numarasıyla geri gelmiş olabilir
+                print(f"[RX1] Yeniden bağlandı: {getattr(yeni, 'port', '?')}")
+                return yeni
+            except SystemExit:
+                print("[RX1] Kart bekleniyor...")
+    return eski
+
+
 def okuma_dongusu(kaynak, durum_rx2, motor, pay, kayitci, bildirici, dur):
     son, sayac = 0.0, 0
     while not dur.is_set():
-        ornekler = kaynak.oku()
+        try:
+            ornekler = kaynak.oku()
+        except Exception as e:                      # USB koptu (SerialException / OSError)
+            print(f"[RX1] Bağlantı kesildi ({e}). Yeniden bağlanılmaya çalışılıyor...")
+            kaynak = _yeniden_baglan(kaynak, dur)
+            continue
         motor.ekle(ornekler)
         kayitci.besle(ornekler)
         if hasattr(kaynak, "oku_rx2"):
@@ -275,27 +322,50 @@ def sunucu_yap(pay, kayitci, motor):
         def _json(self, kod, nesne):
             self._gonder(kod, TURLER[".json"], json.dumps(nesne, ensure_ascii=False).encode("utf-8"))
 
+        def _govde(self):
+            try:
+                n = int(self.headers.get("Content-Length", 0))
+            except ValueError:
+                n = 0
+            n = max(0, min(n, MAKS_GOVDE))
+            return json.loads(self.rfile.read(n) or b"{}") if n else {}
+
         def do_GET(self):
             yol = self.path.split("?")[0]
+            if yol == "/saglik":
+                with pay.kilit:
+                    son = pay.son
+                try:
+                    d = json.loads(son)
+                except ValueError:
+                    d = {}
+                return self._json(200, {"ok": True, "surum": getattr(config, "SURUM", ""), "durum": d.get("durum"),
+                                        "hz": d.get("hz"), "model": (d.get("ai") or {}).get("model"),
+                                        "model_notu": d.get("model_notu")})
             if yol == "/akis":
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 try:
-                    while True:
+                    while not pay.kapaniyor:
                         with pay.kilit:
                             veri = pay.son
                         self.wfile.write(f"data: {veri}\n\n".encode("utf-8"))
                         self.wfile.flush()
                         time.sleep(0.1)
+                    return
                 except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
                     return
             if yol == "/ayar":
                 return self._gonder(200, TURLER[".json"], pay.ayar.encode("utf-8"))
             ad = "index.html" if yol in ("/", "") else yol.lstrip("/")
-            dosya = os.path.normpath(os.path.join(WEB, ad))
-            if not dosya.startswith(WEB) or not os.path.isfile(dosya):
+            dosya = os.path.abspath(os.path.join(WEB, ad))
+            try:
+                icerde = os.path.commonpath([dosya, WEB]) == WEB      # ../ ile klasör dışına çıkmayı engelle
+            except ValueError:
+                icerde = False
+            if not icerde or not os.path.isfile(dosya):
                 return self._gonder(404, "text/plain", b"yok")
             with open(dosya, "rb") as f:
                 self._gonder(200, TURLER.get(os.path.splitext(dosya)[1], "application/octet-stream"), f.read())
@@ -306,10 +376,9 @@ def sunucu_yap(pay, kayitci, motor):
                 return self._json(200, {"ok": True})
             if self.path == "/kayit":
                 try:
-                    n = min(int(self.headers.get("Content-Length", 0)), 4096)
-                    g = json.loads(self.rfile.read(n) or b"{}")
+                    g = self._govde()
                     hata = kayitci.baslat(str(g.get("sinif", "")), str(g.get("kisi", "")), str(g.get("oda", "")), g.get("adet", 10))
-                except (ValueError, TypeError) as e:
+                except (ValueError, TypeError, AttributeError) as e:
                     hata = f"Geçersiz istek: {e}"
                 return self._json(400 if hata else 200, {"ok": not hata, "hata": hata})
             if self.path == "/kayit/dur":
@@ -317,8 +386,7 @@ def sunucu_yap(pay, kayitci, motor):
                 return self._json(200, {"ok": True})
             if self.path == "/konum/ogret":
                 try:
-                    n = min(int(self.headers.get("Content-Length", 0)), 1024)
-                    g = json.loads(self.rfile.read(n) or b"{}")
+                    g = self._govde()
                     hata = motor.konum_ogret(str(g.get("nokta", "")))
                 except Exception as e:
                     hata = f"Geçersiz istek: {e}"
@@ -331,35 +399,74 @@ def sunucu_yap(pay, kayitci, motor):
     return Isleyici
 
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--sahte", action="store_true")
+def kaynaklari_ac(args):
+    """Donanımı açar. Kart bulunamazsa ve --demo-yedek verildiyse sahte (demo) akışa geçer."""
+    sahte = args.sahte
+    try:
+        kaynak = co.kaynak_ac(sahte, args.port)
+    except SystemExit as e:
+        if not args.demo_yedek:
+            raise
+        print(f"\n{e}\n>>> ESP32 alıcı bulunamadı: DEMO MODU (sahte veri) ile açılıyor. "
+              "Gerçek kullanım için kartı takıp programı yeniden başlat.\n")
+        sahte = True
+        kaynak = co.kaynak_ac(True)
+    haric = getattr(kaynak, "port", None)
+    kaynak2 = co.ikinci_kaynak_ac(sahte, args.port2, haric_port=haric)
+    if kaynak2 is None and not sahte:
+        print("2. Alıcı (RX2) şimdilik takılı değil -> tek alıcıyla başlatılıyor (takıldığında otomatik bağlanır).")
+    return kaynak, kaynak2, sahte, haric
+
+
+def sunucu_ac(host, port, isleyici, deneme=10):
+    """Port doluysa (program zaten açık ya da başka uygulama) sıradaki boş portu dener."""
+    son_hata = None
+    for p in range(port, port + deneme):
+        try:
+            sunucu = ThreadingHTTPServer((host, p), isleyici)
+            sunucu.daemon_threads = True
+            return sunucu, p
+        except OSError as e:
+            son_hata = e
+    raise SystemExit(f"HTTP sunucusu açılamadı ({host}:{port}-{port + deneme - 1}): {son_hata}")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=f"Kamerasız Göz {getattr(config, 'SURUM', '')} - tarayıcı arayüzü")
+    p.add_argument("--sahte", action="store_true", help="donanımsız deneme (sahte CSI akışı)")
+    p.add_argument("--demo-yedek", action="store_true", help="alıcı kart bulunamazsa kapanmak yerine demo moduna geç")
     p.add_argument("--port", default=None, help="1. alıcı seri portu (boşsa otomatik)")
     p.add_argument("--port2", default=None, help="2. alıcı seri portu (boşsa otomatik)")
     p.add_argument("--http", type=int, default=8765)
+    p.add_argument("--host", default="127.0.0.1",
+                   help="0.0.0.0 verilirse aynı ağdaki telefondan da açılır (güvenilir ağda kullan)")
     p.add_argument("--model", choices=["rf", "cnn"], default="rf")
     p.add_argument("--kalibrasyon-sn", type=float, default=None)
     p.add_argument("--tarayici-acma", action="store_true")
-    args = p.parse_args()
+    args = p.parse_args(argv)
 
-    kaynak = co.kaynak_ac(args.sahte, args.port)
-    haric = getattr(kaynak, "port", None)
-    kaynak2 = co.ikinci_kaynak_ac(args.sahte, args.port2, haric_port=haric)
-    if kaynak2 is None and not args.sahte:
-        print("2. Alıcı (RX2) şimdilik takılı değil -> tek alıcıyla başlatılıyor (takıldığında otomatik bağlanır).")
+    for u in getattr(config, "AYAR_UYARILARI", []):
+        print("UYARI:", u)
+    kaynak, kaynak2, sahte, haric = kaynaklari_ac(args)
     durum_rx2 = {"kaynak": kaynak2}
 
-    motor = Motor(kal_sn=args.kalibrasyon_sn or (7.0 if args.sahte else 10.0),
-                  model=args.model, kaydet=not args.sahte)
-    pay, kayitci, bildirici = Paylasim(), Kayitci(), Bildirici(args.sahte)
+    motor = Motor(kal_sn=args.kalibrasyon_sn or (7.0 if sahte else 10.0),
+                  model=args.model, kaydet=not sahte)
+    if motor.model_notu:
+        print("Model:", motor.model_notu)
+    pay, kayitci, bildirici = Paylasim(), Kayitci(), Bildirici(sahte)
     dur = threading.Event()
     threading.Thread(target=okuma_dongusu, args=(kaynak, durum_rx2, motor, pay, kayitci, bildirici, dur), daemon=True).start()
-    if not args.sahte:
+    if not sahte:
         threading.Thread(target=rx2_izleyici, args=(durum_rx2, haric, args.port2, dur), daemon=True).start()
 
-    sunucu = ThreadingHTTPServer(("127.0.0.1", args.http), sunucu_yap(pay, kayitci, motor))
-    sunucu.daemon_threads = True
-    adres = f"http://127.0.0.1:{args.http}/"
+    sunucu, http_port = sunucu_ac(args.host, args.http, sunucu_yap(pay, kayitci, motor))
+    adres = f"http://127.0.0.1:{http_port}/"
+    if http_port != args.http:
+        print(f"UYARI: {args.http} portu dolu, {http_port} kullanılıyor.")
+    if args.host not in ("127.0.0.1", "localhost"):
+        print(f"UYARI: arayüz ağa açık ({args.host}:{http_port}). Sadece güvendiğin ağda kullan.")
+    print(f"Kamerasız Göz {getattr(config, 'SURUM', '')}{'  [DEMO / SAHTE VERİ]' if sahte else ''}")
     print(f"Arayüz: {adres}   (kapatmak için Ctrl+C)")
     print("Telegram:", "AÇIK" if (config.TELEGRAM_TOKEN and config.TELEGRAM_CHAT_ID) else "kapalı (TG_TOKEN / TG_CHAT_ID yok)")
     if not args.tarayici_acma:
@@ -369,6 +476,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        pay.kapaniyor = True
         dur.set()
         sunucu.server_close()
         kaynak.kapat()

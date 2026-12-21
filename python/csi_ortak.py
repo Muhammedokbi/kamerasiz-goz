@@ -94,7 +94,8 @@ class SahteKaynak:
     def __init__(self, senaryo=None, oda_tohum=1, hiz=1.0):
         from sahte_veri import Oda, SahteCSI
         self.gen = SahteCSI(Oda(oda_tohum), kisi_hiz=hiz)
-        self.senaryo = senaryo or [("bos", 8), ("yurume", 5), ("sabit", 4), ("oturma", 6),
+        # İlk boş oda bölümü kalibrasyon süresinden (7-10 sn) ve port aramasından uzun olmalı
+        self.senaryo = senaryo or [("bos", 14), ("yurume", 5), ("sabit", 4), ("oturma", 6),
                                    ("diger", 6), ("yatma", 6), ("sabit", 4), ("yurume", 4),
                                    ("dusme", 6), ("sabit", 20), ("diger", 6), ("sabit", 4)]
         self.i = 0
@@ -224,25 +225,45 @@ def dosya_adi_coz(yol):
     return {"sinif": ad[0], "kisi": ad[1], "oda": ad[2], "tekrar": ad[3], "yol": yol}
 
 
+class VeriHatasi(ValueError):
+    """Bozuk, boş ya da çok kısa kayıt dosyası."""
+
+
+def _matris_oku(yol):
+    """CSV'yi sağlam şekilde okur: başlığı, eksik/bozuk satırları ve sayı olmayan değerleri atlar."""
+    satirlar = []
+    try:
+        with open(yol, newline="", encoding="utf-8", errors="ignore") as f:
+            r = csv.reader(f)
+            for row in r:
+                if len(row) != 68:
+                    continue
+                try:
+                    satirlar.append([float(x) for x in row])
+                except ValueError:
+                    continue                       # başlık ya da bozuk satır
+    except OSError as e:
+        raise VeriHatasi(f"{os.path.basename(yol)} okunamadı: {e}") from e
+    if not satirlar:
+        raise VeriHatasi(f"{os.path.basename(yol)} içinde geçerli CSI satırı yok")
+    M = np.asarray(satirlar, dtype=float)
+    if not np.isfinite(M).all():
+        M = M[np.isfinite(M).all(axis=1)]
+    return M
+
+
 def deneme_oku(yol):
     """CSV dosyasını okur -> (genlik[N,64], rssi[N], sira[N])"""
-    with open(yol) as f:
-        r = csv.reader(f)
-        next(r)
-        satirlar = [row for row in r if len(row) == 68]
-    M = np.array(satirlar, dtype=float)
+    M = _matris_oku(yol)
     return M[:, 4:], M[:, 3], M[:, 1]
 
 
 def deneme_zamanli_oku(yol):
     """CSV dosyasını zaman damgasıyla okur -> (zaman[N], genlik[N,64], rssi[N], sira[N])"""
-    with open(yol) as f:
-        r = csv.reader(f)
-        next(r)
-        satirlar = [row for row in r if len(row) == 68]
-    if not satirlar:
+    try:
+        M = _matris_oku(yol)
+    except VeriHatasi:
         return None
-    M = np.array(satirlar, dtype=float)
     return M[:, 0], M[:, 4:], M[:, 3], M[:, 1]
 
 
@@ -261,8 +282,10 @@ def _uzunluk_esitle(X, rssi, hedef_N):
 def deneme_cift_oku(yol):
     """Ana CSV (RX1) ve varsa eşlikçi .rx2.csv (RX2) dosyasını okuyup aynı zaman eksenine hizalar."""
     A1, rssi1, sira1 = deneme_oku(yol)
+    if len(A1) < int(config.PENCERE_SN * config.FS):
+        raise VeriHatasi(f"{os.path.basename(yol)} çok kısa ({len(A1)} örnek)")
+    rssi1 = kayip_doldur(rssi1[:, None], sira1)[:, 0]
     A1 = kayip_doldur(A1, sira1)
-    rssi1 = rssi1[:len(A1)] if len(rssi1) >= len(A1) else np.pad(rssi1, (0, len(A1) - len(rssi1)), mode="edge")
     Xf1 = on_isle(A1)
 
     rx2_yol = yol[:-4] + ".rx2.csv"
@@ -292,6 +315,9 @@ def tum_denemeler(klasor=config.VERI_KLASORU):
     for d in dosyalar:
         if d.endswith(".rx2.csv"):
             continue
+        parcalar = os.path.relpath(d, klasor).replace("\\", "/").split("/")
+        if any(p.startswith("_") for p in parcalar[:-1]):
+            continue                    # _karantina gibi alt çizgiyle başlayan klasörler eğitime girmez
         m = dosya_adi_coz(d)
         if m and m["sinif"] in esleme:
             m["ham_sinif"] = m["sinif"]
@@ -304,10 +330,32 @@ def tum_denemeler(klasor=config.VERI_KLASORU):
 # =====================================================================
 # 3) SİNYAL İŞLEME
 # =====================================================================
+MAKS_BOSLUK = 50      # tek seferde en çok bu kadar kayıp paket doldurulur (0.5 sn)
+
+
 def kayip_doldur(A, sira):
-    """Kaybolan paketlerin yerini doğrusal ara değerle doldurur (zaman ekseni düzgün kalsın)."""
-    sira = np.asarray(sira) - sira[0]
-    if len(sira) < 2 or sira[-1] == len(sira) - 1:
+    """Kaybolan paketlerin yerini doğrusal ara değerle doldurur (zaman ekseni düzgün kalsın).
+
+    Sağlamlık: sıra numarası geriye giderse (kart yeniden başladı / taşma) ya da tekrar ederse
+    doldurma yapılmaz; tekrar eden numaralar atılır; çok büyük boşluklar (> MAKS_BOSLUK)
+    sahte veri üretmemek için doldurulmaz, sadece sıkıştırılır."""
+    A = np.asarray(A)
+    sira = np.asarray(sira, dtype=float)
+    if len(sira) < 2 or len(sira) != len(A):
+        return A
+    fark = np.diff(sira)
+    if (fark < 0).any():
+        return A                                    # sıra sıfırlanmış: güvenli taraf
+    if (fark == 0).any():
+        tut = np.r_[True, fark > 0]
+        A, sira, fark = A[tut], sira[tut], np.diff(sira[tut])
+        if len(sira) < 2:
+            return A
+    if fark.max() > MAKS_BOSLUK:
+        fark = np.where(fark > MAKS_BOSLUK, 1, fark)   # dev boşluğu kapat, ara değer uydurma
+        sira = np.r_[0.0, np.cumsum(fark)]
+    sira = sira - sira[0]
+    if sira[-1] == len(sira) - 1:
         return A
     tam = np.arange(int(sira[-1]) + 1)
     return np.stack([np.interp(tam, sira, A[:, j]) for j in range(A.shape[1])], axis=1)
@@ -372,6 +420,14 @@ def hareket_egrisi(Xf, fs=config.FS):
 SUREKLI_SINIFLAR = {"bos", "yurume", "sabit"}
 
 
+def olay_kaydirmalari(sinif):
+    """Olay sınıflarında (düşme, oturma...) pencerenin tepeye göre kaydırma miktarları (sn).
+    config.OLAY_KAYDIRMALARI sınıfa özel verilebilir; azınlık sınıfı (düşme) için daha sık kaydırma
+    eğitimde daha fazla (ama hâlâ gerçek) pencere üretir."""
+    tablo = getattr(config, "OLAY_KAYDIRMALARI", None) or {}
+    return tablo.get(sinif, tablo.get("*", (-0.6, -0.3, 0.0, 0.3, 0.6)))
+
+
 def pencereler_rssi(Xf, rssi, sinif, fs=config.FS, pencere_sn=config.PENCERE_SN):
     """Hem Xf penceresini hem aynı zaman dilimindeki rssi parçasını döndürür."""
     L = int(pencere_sn * fs)
@@ -384,7 +440,7 @@ def pencereler_rssi(Xf, rssi, sinif, fs=config.FS, pencere_sn=config.PENCERE_SN)
         e = hareket_egrisi(Xf, fs)
         tepe = int(np.argmax(e))
         baslar = sorted({int(np.clip(tepe - L // 2 + int(k * fs), 0, N - L))
-                         for k in (-0.6, -0.3, 0.0, 0.3, 0.6)})
+                         for k in olay_kaydirmalari(sinif)})
     return [(Xf[b:b + L], rssi[b:b + L]) for b in baslar]
 
 
@@ -401,7 +457,7 @@ def pencereler_cift(Xf1, rssi1, Xf2, rssi2, sinif, fs=config.FS, pencere_sn=conf
         e = np.maximum(e1, hareket_egrisi(Xf2, fs)) if Xf2 is not None else e1
         tepe = int(np.argmax(e))
         baslar = sorted({int(np.clip(tepe - L // 2 + int(k * fs), 0, N - L))
-                         for k in (-0.6, -0.3, 0.0, 0.3, 0.6)})
+                         for k in olay_kaydirmalari(sinif)})
     cikti = []
     for b in baslar:
         w2 = Xf2[b:b + L] if Xf2 is not None else None

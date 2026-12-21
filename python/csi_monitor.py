@@ -36,7 +36,7 @@ FS = config.FS
 GECMIS_SN = 20                       # hareket grafiğinde gösterilen süre
 ISI_SN = 10                          # ısı haritasında gösterilen süre
 TAMPON = GECMIS_SN * FS + 200
-KAL_DOSYA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kalibrasyon.json")
+KAL_DOSYA = config.KALIBRASYON_DOSYA
 
 # Hareket skoru seviyeleri (1.0 = kalibre edilmiş eşik)
 GUCLU = 4.0                          # ani/güçlü hareket (düşme tepesi adayı)

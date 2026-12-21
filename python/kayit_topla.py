@@ -33,7 +33,8 @@ def bip():
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--sinif", required=True, choices=config.SINIFLAR)
+    p.add_argument("--sinif", required=True, choices=list(config.SINIF_ESLEME),
+                   help="alt sınıfla kaydetmek önerilir (yurume, oturma...): eğitimde 'normal' sınıfına bağlanır")
     p.add_argument("--kisi", required=True, help="kişi kodu, örn. ali (gerçek ad yerine kod önerilir)")
     p.add_argument("--oda", required=True, help="oda kodu, örn. sinif1, banyo, duvar_arkasi")
     p.add_argument("--adet", type=int, default=10)
@@ -52,7 +53,7 @@ def main():
     if args.sahte:
         kaynak.senaryo = [(args.sinif, args.sure + args.ara + 3)]
 
-    print(f"\n=== {config.SINIF_ADLARI[args.sinif].upper()} | kişi={args.kisi} | oda={args.oda} | "
+    print(f"\n=== {dict(config.KAYIT_SINIFLARI).get(args.sinif, args.sinif).upper()} | kişi={args.kisi} | oda={args.oda} | "
           f"{args.adet} deneme (bu klasörde zaten {mevcut} var) ===")
     input("Hazır olunca ENTER'a bas...")
     sorunlu = 0

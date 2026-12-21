@@ -13,9 +13,11 @@ except ImportError:
 
 
 def rf_yeni(tohum=0):
-    cw = {i: (10.0 if c == "dusme" else 1.0) for i, c in enumerate(config.SINIFLAR)} if "dusme" in config.SINIFLAR else "balanced"
-    return RandomForestClassifier(n_estimators=400, min_samples_leaf=5, class_weight=cw,
-                                  n_jobs=-1, random_state=tohum)
+    """Random Forest. Sınıf ağırlığı her ağacın kendi önyükleme örneğine göre dengelenir
+    (balanced_subsample): azınlık sınıfı (düşme) her ağaçta eşit söz hakkı alır. Karar eşiği
+    sabit 0.5 değil, egit.py'nin çapraz doğrulamayla seçtiği düşme eşiğidir (meta['dusme_esigi'])."""
+    return RandomForestClassifier(n_estimators=500, min_samples_leaf=2, max_features="sqrt",
+                                  class_weight="balanced_subsample", n_jobs=-1, random_state=tohum)
 
 
 if TORCH_VAR:

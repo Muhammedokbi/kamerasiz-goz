@@ -31,6 +31,7 @@ DF = 312.5e3          # Alt taşıyıcı aralığı
 K = np.array([i if i < 32 else i - 64 for i in range(64)])   # ESP32 LLTF sırası
 BOS = np.zeros(64, dtype=bool)
 BOS[[0] + list(range(27, 38))] = True
+HAM_SINIFLAR = ["bos", "yurume", "oturma", "yatma", "dusme", "diger"]   # eğitimde 3 sınıfa eşlenir
 
 
 class Oda:
@@ -73,6 +74,8 @@ class SahteCSI:
         if sinif == "bos":
             a[:] = 0.0
             return d, a
+        if sinif == "normal":                     # 3 sınıflı düzende karışık günlük hareket
+            sinif = str(r.choice(["yurume", "oturma", "yatma", "diger"]))
         # Hareketler ayakta başlar: yansıma gücü "ayakta" seviyesine döner
         a0 = 1.0 if sinif != "sabit" else (self.a or 1.0)
         a[:] = a0
@@ -169,7 +172,7 @@ def main():
     for oda_adi, oda in odalar.items():
         for kisi, hiz in kisiler.items():
             adet = args.adet if oda_adi == "odaA" else max(5, args.adet // 3)
-            for sinif in config.SINIFLAR:
+            for sinif in HAM_SINIFLAR:
                 for i in range(adet):
                     gen = SahteCSI(oda, kisi_hiz=hiz * np.random.uniform(0.9, 1.1))
                     A, rssi = gen.uret(sinif, config.KAYIT_SURESI_SN)

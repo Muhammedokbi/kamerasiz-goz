@@ -401,7 +401,7 @@ paragraf(
     "gürültüleri bastırmak için 4. dereceden 10 Hz kesim frekanslı sıfır fazlı (sosfiltfilt) Butterworth alçak geçiren filtre uygulanmıştır."
 )
 
-_s4_yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sonuclar", "sekil4_filtre_karsilastirma.png")
+_s4_yol = os.path.join(config.SONUC_KLASORU, "sekil4_filtre_karsilastirma.png")
 if os.path.isfile(_s4_yol):
     _p4 = doc.add_paragraph()
     _p4.alignment = WD_ALIGN_PARAGRAPH.CENTER

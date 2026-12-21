@@ -19,8 +19,8 @@ import csi_ortak as co
 FS = config.FS
 GECMIS_SN = 20
 TAMPON = GECMIS_SN * FS + 200
-KAL_DOSYA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kalibrasyon.json")
-KONUM_DOSYA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "konum_parmakizi.json")
+KAL_DOSYA = config.KALIBRASYON_DOSYA
+KONUM_DOSYA = config.KONUM_DOSYA
 
 GUCLU = 4.0                  # ani / güçlü hareket eşiği (düşme tepesi adayı)
 DUSME_SAKIN_SN = 2.0         # tepeden sonra bu kadar sakinlik -> olası düşme kontrolü
@@ -100,6 +100,14 @@ def profil_farki(X, taban):
     return float(np.abs(profil(X) - taban).mean() * 100)
 
 
+def json_yaz(yol, nesne):
+    """JSON'u önce geçici dosyaya yazıp sonra yerine koyar: yazarken elektrik kesilse bile dosya bozulmaz."""
+    gecici = yol + ".tmp"
+    with open(gecici, "w", encoding="utf-8") as f:
+        json.dump(nesne, f, ensure_ascii=False, indent=2)
+    os.replace(gecici, yol)
+
+
 def model_yukle(tur="rf"):
     yol = os.path.join(config.MODEL_KLASORU, "rf.joblib" if tur == "rf" else "cnn.pt")
     if not os.path.exists(yol):
@@ -107,7 +115,11 @@ def model_yukle(tur="rf"):
     try:
         from canli_tespit import Siniflandirici
         return Siniflandirici(tur), ""
-    except BaseException as e:
+    except BaseException as e:            # SystemExit dahil: arayüz modelsiz de çalışmalı
+        if tur != "rf":
+            sf, _ = model_yukle("rf")
+            if sf is not None:
+                return sf, f"{tur.upper()} yüklenemedi ({e}); Random Forest kullanılıyor"
         return None, f"Model yüklenemedi: {e}"
 
 
@@ -122,7 +134,8 @@ class Motor:
         self.zaman2 = deque(maxlen=TAMPON)
         self.rssi2 = deque(maxlen=TAMPON)
         self.sf, self.model_notu = model_yukle(model)
-        self.model_turu = model
+        self.model_turu = self.sf.tur if self.sf is not None else model
+        self.dusme_esigi = self.sf.dusme_esigi if self.sf is not None else config.DUSME_OLASILIK_ESIGI
         self.L = int(config.PENCERE_SN * FS)
         self.kal = None
         self.taban = None
@@ -223,10 +236,9 @@ class Motor:
         }
         if self.kaydet:
             try:
-                with open(KONUM_DOSYA, "w", encoding="utf-8") as f:
-                    json.dump(self.konum_izleri, f, ensure_ascii=False, indent=2)
-            except OSError:
-                pass
+                json_yaz(KONUM_DOSYA, self.konum_izleri)
+            except OSError as e:
+                print(f"UYARI: konum parmak izi kaydedilemedi: {e}")
         print(f"[KONUM ÖĞRETİLDİ] {ref['ad']} -> {ref['xy']}")
         return None
 
@@ -328,10 +340,9 @@ class Motor:
                 kayit_obj = dict(self.kal)
                 if self.kal2:
                     kayit_obj["rx2"] = self.kal2
-                with open(KAL_DOSYA, "w", encoding="utf-8") as f:
-                    json.dump(kayit_obj, f, ensure_ascii=False, indent=2)
-            except OSError:
-                pass
+                json_yaz(KAL_DOSYA, kayit_obj)
+            except OSError as e:
+                print(f"UYARI: kalibrasyon kaydedilemedi: {e}")
         print(f"[KALİBRASYON] bitti: hareket={esik:.3f} mikro={esik_mikro:.3f} profil={esik_profil:.3f}"
               + ("  UYARI: kalibrasyonda hareket vardı!" if uyari else ""))
         self._olay("kalibrasyon")
@@ -538,7 +549,7 @@ class Motor:
                     self.ai_P = self.sf.olasiliklar(Xf[-self.L:], rssi_w)
                 if "dusme" in self.sf.siniflar:
                     di = self.sf.siniflar.index("dusme")
-                    self.ai_dusme_gecmis.append(float(self.ai_P[di]) >= config.DUSME_OLASILIK_ESIGI)
+                    self.ai_dusme_gecmis.append(float(self.ai_P[di]) >= self.dusme_esigi)
             except Exception as e:
                 self.model_notu = f"Model hatası: {e}"
 
@@ -549,6 +560,7 @@ class Motor:
                 "kodlar": list(self.sf.siniflar),
                 "P": [round(float(p), 3) for p in self.ai_P],
                 "model": self.model_turu.upper() + mod_ek,
+                "esik": round(float(self.dusme_esigi), 3),
             }
 
         if self.kal_aktif:

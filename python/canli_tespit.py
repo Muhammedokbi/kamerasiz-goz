@@ -50,6 +50,8 @@ def telegram_gonder(metin):
 
 # ------------------------------------------------------------------ Model
 class Siniflandirici:
+    """Eğitilmiş modeli (rf.joblib / cnn.pt) yükler ve pencere başına sınıf olasılıkları verir."""
+
     def __init__(self, tur):
         yol = os.path.join(config.MODEL_KLASORU, "rf.joblib" if tur == "rf" else "cnn.pt")
         if not os.path.exists(yol):
@@ -62,14 +64,31 @@ class Siniflandirici:
         else:
             import torch
             import modeller as md
-            d = torch.load(yol, weights_only=False)
+            if not md.TORCH_VAR:
+                raise RuntimeError("PyTorch kurulu değil; CNN modeli kullanılamaz (--model rf kullan)")
+            try:
+                d = torch.load(yol, map_location="cpu", weights_only=True)
+            except Exception:
+                d = torch.load(yol, map_location="cpu", weights_only=False)   # eski kayıt biçimi
             n_kanal = int(d["meta"].get("cnn_kanal", len(config.AKTIF_TASIYICILAR)))
             self.model = md.CNN1D(len(d["meta"]["siniflar"]), n_kanal=n_kanal)
             self.model.load_state_dict(d["durum"]); self.model.eval()
             self._ol = md.cnn_olasilik
         self.meta = d["meta"]
-        self.siniflar = self.meta["siniflar"]
+        self.siniflar = list(self.meta["siniflar"])
         self.cift_hat = bool(self.meta.get("cift_hat", False))
+        # Eğitimde çapraz doğrulamayla seçilen düşme eşiği; yoksa (eski model) config'deki sabit eşik
+        self.dusme_esigi = float(self.meta.get("dusme_esigi") or config.DUSME_OLASILIK_ESIGI)
+        if "DUSME_OLASILIK_ESIGI" in getattr(config, "KULLANICI_AYARLARI", ()):
+            self.dusme_esigi = float(config.DUSME_OLASILIK_ESIGI)       # kullanıcı açıkça verdiyse o geçerli
+        beklenen = self.meta.get("oznitelikler")
+        if tur == "rf" and beklenen:
+            simdiki = co.CIFT_OZNITELIK_ADLARI if self.cift_hat else co.OZNITELIK_ADLARI
+            if list(beklenen) != list(simdiki):
+                raise RuntimeError("Model farklı bir öznitelik listesiyle eğitilmiş; 'python egit.py' ile yeniden eğit")
+        tas = self.meta.get("aktif_tasiyicilar")
+        if tas and list(tas) != list(config.AKTIF_TASIYICILAR):
+            raise RuntimeError("Model farklı alt taşıyıcı ayarıyla eğitilmiş; 'python egit.py' ile yeniden eğit")
 
     def olasiliklar(self, W, rssi=None, W2=None, rssi2=None):
         if self.tur == "rf":
@@ -97,13 +116,18 @@ def main():
     # Eşik önceliği: config.py > csi_monitor.py'nin kalibrasyonu > eğitim verisi
     kal = None
     kal_esik = None
-    kal_yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kalibrasyon.json")
+    kal_yol = config.KALIBRASYON_DOSYA
     if os.path.exists(kal_yol) and not args.sahte:
         import json
-        with open(kal_yol, encoding="utf-8") as f:
-            kal = json.load(f)
-        kal_esik = kal.get("hareket_esigi")
-        print(f"Kalibrasyon kullanılıyor ({kal.get('zaman')}): hareket eşiği {kal_esik:.3f}")
+        try:
+            with open(kal_yol, encoding="utf-8") as f:
+                kal = json.load(f)
+        except (OSError, ValueError) as e:
+            print(f"UYARI: kalibrasyon dosyası okunamadı ({e}), yok sayılıyor.")
+            kal = None
+        kal_esik = kal.get("hareket_esigi") if kal else None
+        if kal_esik is not None:
+            print(f"Kalibrasyon kullanılıyor ({kal.get('zaman')}): hareket eşiği {kal_esik:.3f}")
     kal_taban = np.array(kal["taban"]) if (kal and "taban" in kal) else None
     kal_profil_esik = kal.get("profil_esigi") if kal else None
     esik = config.HAREKET_ESIGI or kal_esik or sf.meta.get("hareket_esigi") or 1.0
@@ -116,7 +140,7 @@ def main():
     kaynak = co.kaynak_ac(args.sahte, args.port)
     kaynak2 = co.ikinci_kaynak_ac(args.sahte, haric_port=getattr(kaynak, "port", None))
 
-    olay_dosya = open("olaylar.csv", "a", newline="", encoding="utf-8")
+    olay_dosya = open(config.CANLI_OLAY_DOSYA, "a", newline="", encoding="utf-8")
     olay = csv.writer(olay_dosya)
     son_kararlar = deque(maxlen=3)
     son_hareket = time.time()
@@ -128,7 +152,8 @@ def main():
     baslangic = time.time()
     hz_sayac, hz_t = 0, time.time()
 
-    print(f"Model: {args.model.upper()}  Hareket eşiği: {esik:.3f}  Pencere: {config.PENCERE_SN}s")
+    print(f"Model: {args.model.upper()}  Hareket eşiği: {esik:.3f}  Düşme eşiği: {sf.dusme_esigi:.2f}  "
+          f"Pencere: {config.PENCERE_SN}s")
     print("Çıkmak için Ctrl+C\n")
     try:
         while True:
@@ -167,7 +192,7 @@ def main():
                 P = sf.olasiliklar(W, R, W2, R2)
                 k = int(np.argmax(P))
                 etiket, olas = sf.siniflar[k], float(P[k])
-                son_kararlar.append(P[di] >= config.DUSME_OLASILIK_ESIGI)
+                son_kararlar.append(P[di] >= sf.dusme_esigi)
             gecikme_ms = (time.perf_counter() - t_karar0) * 1000
 
             hz = hz_sayac / max(simdi - hz_t, 1e-6)
@@ -229,7 +254,7 @@ def main():
         if kaynak2:
             kaynak2.kapat()
         olay_dosya.close()
-        print("Durduruldu. Olaylar: olaylar.csv")
+        print(f"Durduruldu. Olaylar: {config.CANLI_OLAY_DOSYA}")
 
 
 if __name__ == "__main__":
