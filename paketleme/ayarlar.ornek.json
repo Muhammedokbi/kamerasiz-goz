@@ -1,0 +1,13 @@
+{
+  "_aciklama": "Bu dosyayı 'ayarlar.json' adıyla KamerasizGoz.exe'nin yanına kopyala. Sadece değiştirmek istediğin satırları bırak.",
+  "COM_PORT": "otomatik",
+  "COM_PORT_2": "otomatik",
+  "INAKTIVITE_DK": 30,
+  "HAREKETSIZLIK_SN": 1800,
+  "UYKU_SAATLERI": [23, 7],
+  "BILDIRIM_BEKLEME_SN": 60,
+  "ODA_BOYUT": [3.8, 3.2, 2.6],
+  "VERICI_KONUM": [1.39, 1.80, 0.9],
+  "ALICI_KONUM": [2.80, 1.30, 0.9],
+  "ALICI2_KONUM": [2.80, 2.30, 0.9]
+}
