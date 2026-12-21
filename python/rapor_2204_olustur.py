@@ -582,7 +582,7 @@ tablo(
 paragraf(
     "Kayıtların tamamı, danışman öğretmen gözetiminde, sağlıklı bir proje ekibi üyesi (anonim kod: kisi1) "
     "tarafından tek odada alınmıştır. Dışarıdan hasta veya yaşlı katılımcı kullanılmamış; anket, kamera veya ses kaydı "
-    "alınmamıştır. Katılımcıdan (18 yaş altı için velisinden) aydınlatılmış onam formu alınmış (Ek 1), dosyalarda gerçek "
+    "alınmamıştır. Katılımcıdan (18 yaş altı için velisinden) yazılı aydınlatılmış onam alınmış, dosyalarda gerçek "
     "ad yerine anonim kod kullanılmıştır. Kartlar 2,4 GHz bandının yasal sınırları (20 dBm’nin altında) içinde, sıradan "
     "bir ev modemiyle aynı güç düzeyinde çalışmaktadır.",
     kalin_on="Çalışma grubu ve etik: ",
@@ -1051,57 +1051,6 @@ for k in kaynaklar:
     p.paragraph_format.left_indent = Cm(1.0)
     p.paragraph_format.first_line_indent = Cm(-1.0)
     _font(p.add_run(k), 11)
-
-# =====================================================================
-# EKLER
-# =====================================================================
-baslik1("Ekler", yeni_sayfa=True)
-paragraf(
-    "Sayfa sınırını aşmamak için kaynak kodları ve ayrıntılı veri raporu başvuru sisteminin EK BELGELER bölümüne tek "
-    "bir PDF dosyası olarak yüklenmiştir. İmzalı onam formları kişisel bilgi içerdiğinden yüklenmemiş, istendiğinde "
-    "sunulmak üzere saklanmaktadır. Eklerin listesi Tablo 16’da verilmiştir; Ek 1 bir sonraki sayfadadır."
-)
-tablo(
-    "Ekler ve EK BELGELER bölümüne yüklenen dosyalar",
-    ["Ek", "Adı", "İçerik", "Yer"],
-    [
-        ["Ek 1", "Aydınlatılmış onam formu", "Gönüllü ve veli onam formu örneği", "Rapor (imzalı kopyalar saklanıyor)"],
-        ["Ek 2", "Ayrıntılı veri raporu", "Kalite denetimi, sinyal imzaları, öznitelik analizi, eski kayıt deneyi, "
-         "öğrenme eğrisi, model sonuçları", "EK BELGELER"],
-        ["Ek 3", "Kaynak kodları", "Üç kartın yazılımı, ön işleme ve öznitelikler, model eğitimi, canlı karar motoru",
-         "EK BELGELER"],
-    ],
-    boyut=9,
-)
-
-baslik1("Ek 1. Gönüllü Katılımcı ve Veli Aydınlatılmış Onam Formu (Örnek)", yeni_sayfa=True)
-paragraf(PROJE_ADI, kalin_on="Proje adı: ")
-paragraf(
-    "Sayın katılımcı / Sayın veli, bu çalışma yalnız yaşayan yaşlı bireylerde ev içi düşmelerin kamera ve giyilebilir "
-    "sensör kullanılmadan, yalnızca düşük güçlü Wi-Fi sinyallerindeki değişimlerle tespit edilmesi amacıyla yürütülen "
-    "bir araştırma projesidir. Katılım tamamen gönüllüdür."
-)
-madde("Mahremiyet: ",
-      "Kayıt sırasında kamera, fotoğraf veya ses kaydı alınmaz. Yalnızca kartlar arasındaki sayısal Wi-Fi sinyal genlikleri "
-      "kaydedilir; dosyalarda gerçek ad yerine anonim katılımcı kodu kullanılır.")
-madde("Güvenlik: ",
-      "Düşme hareketleri danışman öğretmen gözetiminde kalın bir jimnastik minderi üzerinde yapılır. Kartlar standart ev "
-      "Wi-Fi güç sınırları içinde çalışır.")
-madde("Çekilme hakkı: ",
-      "Katılımcı veya veli, herhangi bir aşamada gerekçe göstermeden çalışmadan çekilebilir ve kendisine ait kayıtların "
-      "silinmesini isteyebilir.")
-paragraf(
-    "Yukarıdaki bilgileri okudum, anladım ve bu araştırma kapsamında yalnızca anonim Wi-Fi sinyal verilerinin "
-    "toplanmasına gönüllü olarak onay veriyorum."
-)
-tablo(
-    "Onam formu imza bölümü",
-    ["Katılımcı (kod / ad soyad)", "Veli (18 yaş altı için)", "Danışman öğretmen"],
-    [["Ad soyad: ....................\n\nTarih: ..../..../20....\n\nİmza:",
-      "Ad soyad: ....................\n\nTarih: ..../..../20....\n\nİmza:",
-      "Ad soyad: ....................\n\nTarih: ..../..../20....\n\nİmza:"]],
-    boyut=10,
-)
 
 doc.core_properties.title = PROJE_ADI
 doc.core_properties.author = ""
