@@ -171,7 +171,7 @@ for yol, aciklama in KODLAR:
     baslik(f"{yol}  —  {aciklama}", 11)
     with open(os.path.join(KOK, yol), encoding="utf-8") as f:
         kod = f.read()
-    kod = re.sub(r'(AP_SIFRE\s*=\s*")[^"]*(")', r"\1********\2", kod)
+    kod = re.sub(r'((?:AP|TERMINAL)_SIFRE\s*=\s*")[^"]*(")', r"\1********\2", kod)
     for satir in kod.splitlines():
         q = doc.add_paragraph()
         q.paragraph_format.space_after = Pt(0)
