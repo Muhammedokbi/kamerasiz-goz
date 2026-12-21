@@ -8,3 +8,4 @@ requests>=2.31
 python-docx>=1.1   # rapor_olustur.py (2204-A Word raporu)
 torch>=2.1         # 1D-CNN için (kurulamazsa: egit.py --cnn-yok ile sadece Random Forest)
 pytest>=8          # otomatik testler
+opencv-python>=4.8  # yalnızca kamera_referans.py (isteğe bağlı referans kamera)
