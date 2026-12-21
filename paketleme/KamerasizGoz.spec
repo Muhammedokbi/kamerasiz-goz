@@ -15,7 +15,7 @@ a = Analysis(
     [os.path.join(PY, "kamerasiz_goz.py")],
     pathex=[PY],
     datas=datas,
-    hiddenimports=["canli_tespit", "sklearn.ensemble._forest", "sklearn.tree._classes",
+    hiddenimports=["canli_tespit", "kamera_referans", "cv2", "sklearn.ensemble._forest", "sklearn.tree._classes",
                    "serial.tools.list_ports", "scipy.signal"],
     excludes=["torch", "torchvision", "matplotlib", "docx", "tkinter", "pytest", "IPython",
               "PIL", "pandas", "notebook", "sympy"],

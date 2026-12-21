@@ -36,7 +36,11 @@ from datetime import datetime
 import cv2
 import numpy as np
 
-KLASOR = os.path.dirname(os.path.abspath(__file__))
+try:
+    import config
+    KLASOR = config.UYGULAMA_KLASORU
+except Exception:
+    KLASOR = os.path.dirname(os.path.abspath(__file__))
 OLAY_DOSYA = os.path.join(KLASOR, "kamera_olaylar.csv")
 
 KALIB_SN = 3.0
@@ -147,18 +151,13 @@ class KameraDusme:
         return kutu
 
 
-def main():
-    ap = argparse.ArgumentParser(description="OpenCV referans kamera: varlık ve düşme (Wi-Fi ile karşılaştırma)")
-    ap.add_argument("--kamera", type=int, default=0)
-    ap.add_argument("--pencere-yok", action="store_true", help="görüntü penceresi açma (arka planda çalış)")
-    ap.add_argument("--wifi", default="http://127.0.0.1:8765", help="csi_web.py adresi")
-    ap.add_argument("--sure", type=float, default=0, help="saniye sonra kapan (0 = Ctrl+C / q ile)")
-    a = ap.parse_args()
-
-    kam = cv2.VideoCapture(a.kamera, cv2.CAP_DSHOW) if os.name == "nt" else cv2.VideoCapture(a.kamera)
+def calistir(kamera_no=0, pencere=False, wifi_adres="http://127.0.0.1:8765", sure=0, dur=None):
+    """Kamera döngüsü. dur (threading.Event) kurulunca biter."""
+    kam = cv2.VideoCapture(kamera_no, cv2.CAP_DSHOW) if os.name == "nt" else cv2.VideoCapture(kamera_no)
     if not kam.isOpened():
-        raise SystemExit(f"Kamera {a.kamera} açılamadı.")
-    wifi = WifiIzleyici(a.wifi)
+        print(f"[KAMERA] Kamera {kamera_no} açılamadı; referans kamera kapalı.", flush=True)
+        return
+    wifi = WifiIzleyici(wifi_adres)
     wifi.start()
     algi = KameraDusme()
     yeni = not os.path.exists(OLAY_DOSYA)
@@ -166,10 +165,11 @@ def main():
     yaz = csv.writer(f)
     if yeni:
         yaz.writerow(["zaman", "kamera", "wifi"])
-    print("Kalibrasyon: 3 sn oda bos kalsin. Cikis: q (pencerede) ya da Ctrl+C.")
+    print(f"[KAMERA] Referans kamera açık (görüntü kaydedilmez). Olaylar: {OLAY_DOSYA}", flush=True)
+    print("[KAMERA] Kalibrasyon: 3 sn oda boş kalsın.", flush=True)
     son, bas = None, time.time()
     try:
-        while True:
+        while not (dur is not None and dur.is_set()):
             ok, kare = kam.read()
             if not ok:
                 time.sleep(0.05)
@@ -178,11 +178,11 @@ def main():
             if algi.durum != son:
                 son = algi.durum
                 z = datetime.now().strftime("%H:%M:%S")
-                print(f"{z}  KAMERA: {ADLAR[son]:<28} WI-FI: {wifi.durum}", flush=True)
+                print(f"{z}  [KAMERA] {ADLAR[son]:<28} WI-FI: {wifi.durum}", flush=True)
                 if son != "kal":
                     yaz.writerow([datetime.now().isoformat(timespec="seconds"), son, wifi.durum])
                     f.flush()
-            if not a.pencere_yok:
+            if pencere:
                 if kutu:
                     x, y, w, h = kutu
                     cv2.rectangle(kare, (x, y), (x + w, y + h), RENK[algi.durum], 2)
@@ -197,16 +197,35 @@ def main():
                     break
                 if tus == ord("k"):
                     algi.kalibre_et()
-            if a.sure and time.time() - bas > a.sure:
+            if sure and time.time() - bas > sure:
                 break
-    except KeyboardInterrupt:
-        pass
     finally:
         kam.release()
         f.close()
-        cv2.destroyAllWindows()
-        print(f"Olaylar: {OLAY_DOSYA}")
+        if pencere:
+            cv2.destroyAllWindows()
 
+
+def arka_planda_baslat(kamera_no=0, pencere=False, wifi_adres="http://127.0.0.1:8765"):
+    """Kamerayı ayrı bir iş parçacığında açar; ana programı bekletmez."""
+    t = threading.Thread(target=calistir, kwargs=dict(kamera_no=kamera_no, pencere=pencere, wifi_adres=wifi_adres),
+                         daemon=True, name="referans-kamera")
+    t.start()
+    return t
+
+
+def main():
+    ap = argparse.ArgumentParser(description="OpenCV referans kamera: varlık ve düşme (Wi-Fi ile karşılaştırma)")
+    ap.add_argument("--kamera", type=int, default=0)
+    ap.add_argument("--pencere-yok", action="store_true", help="görüntü penceresi açma (arka planda çalış)")
+    ap.add_argument("--wifi", default="http://127.0.0.1:8765", help="csi_web.py adresi")
+    ap.add_argument("--sure", type=float, default=0, help="saniye sonra kapan (0 = Ctrl+C / q ile)")
+    a = ap.parse_args()
+    try:
+        calistir(a.kamera, not a.pencere_yok, a.wifi, a.sure)
+    except KeyboardInterrupt:
+        pass
+    print(f"Olaylar: {OLAY_DOSYA}")
 
 if __name__ == "__main__":
     main()

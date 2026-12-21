@@ -135,12 +135,17 @@ ALICI2_KONUM = (2.80, 2.30, 0.9)     # bilgisayardaki RX2 (RX1'den tam 1.00 m uz
 TELEGRAM_TOKEN = os.environ.get("TG_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TG_CHAT_ID", "")
 
+# ---------- Referans kamera (OpenCV, yalnızca Wi-Fi kararını doğrulamak için) ----------
+REFERANS_KAMERA = True          # exe açılınca kamera arka planda açılır (kamera yoksa sessizce atlanır)
+REFERANS_KAMERA_NO = 0
+REFERANS_KAMERA_PENCERE = False # True: kamera görüntüsü ayrı pencerede gösterilir
+
 # ---------- Kullanıcı ayarları (ayarlar.json / KG_* ortam değişkenleri) ----------
 _DEGISTIRILEBILIR = {
     "COM_PORT", "COM_PORT_2", "BAUD", "FS", "DUSME_OLASILIK_ESIGI", "DUSME_SONRASI_KONTROL_SN",
     "HAREKET_ESIGI", "INAKTIVITE_DK", "HAREKETSIZLIK_SN", "UYKU_SAATLERI", "BILDIRIM_BEKLEME_SN",
     "ODA_BOYUT", "VERICI_KONUM", "ALICI_KONUM", "ALICI2_KONUM", "TELEGRAM_TOKEN", "TELEGRAM_CHAT_ID",
-    "KALMAN", "PCA_BILESEN",
+    "KALMAN", "PCA_BILESEN", "REFERANS_KAMERA", "REFERANS_KAMERA_NO", "REFERANS_KAMERA_PENCERE",
 }
 AYAR_DOSYA = os.path.join(UYGULAMA_KLASORU, "ayarlar.json")
 AYAR_UYARILARI = []

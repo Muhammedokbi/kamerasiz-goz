@@ -8,6 +8,8 @@ KAMERASIZ GÖZ - masaüstü uygulama girişi (KamerasizGoz.exe bu dosyadan derle
 Komut satırından csi_web.py'nin tüm seçenekleri verilebilir, örn:
     KamerasizGoz.exe --port COM4 --model rf
     KamerasizGoz.exe --sahte
+    KamerasizGoz.exe --kamera-pencere   # referans kamerayı pencerede göster
+    KamerasizGoz.exe --kamera-yok       # referans kamerayı açma
 Ayarlar için exe'nin yanına ayarlar.json konabilir (bkz. config.py).
 """
 import os
@@ -34,12 +36,24 @@ def main():
     import config
     import csi_web
     argv = sys.argv[1:]
+    kamera_kapali = "--kamera-yok" in argv
+    kamera_pencere = "--kamera-pencere" in argv
+    argv = [x for x in argv if x not in ("--kamera-yok", "--kamera-pencere")]
     if "--sahte" not in argv and "--demo-yedek" not in argv:
         argv = ["--demo-yedek"] + argv
     print("=" * 64)
     print(f"  KAMERASIZ GÖZ {config.SURUM}  -  Wi-Fi CSI ile düşme ve hareketsizlik tespiti")
     print(f"  Çalışma klasörü: {config.UYGULAMA_KLASORU}")
     print("=" * 64)
+    if getattr(config, "REFERANS_KAMERA", False) and not kamera_kapali:
+        try:
+            import kamera_referans
+            http = argv[argv.index("--http") + 1] if "--http" in argv else "8765"
+            kamera_referans.arka_planda_baslat(config.REFERANS_KAMERA_NO,
+                                               kamera_pencere or config.REFERANS_KAMERA_PENCERE,
+                                               f"http://127.0.0.1:{http}")
+        except Exception as e:                    # OpenCV yoksa ya da kamera açılmazsa program yine çalışır
+            print(f"[KAMERA] Referans kamera başlatılamadı: {e}")
     try:
         csi_web.main(argv)
     except SystemExit as e:

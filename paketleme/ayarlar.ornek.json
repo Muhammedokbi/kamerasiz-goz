@@ -9,5 +9,8 @@
   "ODA_BOYUT": [3.8, 3.2, 2.6],
   "VERICI_KONUM": [1.39, 1.80, 0.9],
   "ALICI_KONUM": [2.80, 1.30, 0.9],
-  "ALICI2_KONUM": [2.80, 2.30, 0.9]
+  "ALICI2_KONUM": [2.80, 2.30, 0.9],
+  "REFERANS_KAMERA": true,
+  "REFERANS_KAMERA_NO": 0,
+  "REFERANS_KAMERA_PENCERE": false
 }
