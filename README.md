@@ -18,7 +18,7 @@ Kalibrasyon, kayıtlar (`veri/`), olay günlüğü ve konum öğretme dosyaları
 BASLAT.bat                         ÇİFT TIKLA: Python ile sunucuyu başlatır ve arayüzü açar (geliştirme için)
 derle.bat                          Testleri çalıştırır ve dist\KamerasizGoz.exe dosyasını derler
 paketleme/                         PyInstaller tarifi, simge, sürüm bilgisi, örnek ayarlar.json
-firmware/                          (ayrı) tx_verici.ino, rx_alici.ino, rx2_alici.ino
+firmware/                          ESP32 kodları: tx_verici, rx_alici (RX1 + ESP-NOW köprüsü), rx2_alici (pasif dinleyici)
 python/config.py                   TÜM ayarlar burada (COM portu, eşikler, sınıflar); exe'de ayarlar.json ile değişir
 python/kamerasiz_goz.py            Exe giriş noktası (kart yoksa demo moduna geçer)
 python/csi_web.py                  ANA ARAYÜZ: tarayıcıda 3D oda, durum, varlık, yapay zekâ, veri toplama
