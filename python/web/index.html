@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kamerasız Göz</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%23e82127' stroke-width='2'/%3E%3Ccircle cx='8' cy='8' r='2' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<div class="app" id="app" data-durum="bekle">
+
+  <header class="ust">
+    <div class="marka"><span class="logo" aria-hidden="true"></span><span>KAMERASIZ <b>GÖZ</b></span></div>
+    <nav class="vites" id="vites" aria-label="Durum göstergesi">
+      <span data-d="bos">BOŞ</span><span data-d="var">VAR</span><span data-d="hareket">HAREKET</span><span data-d="dusme">DÜŞME</span>
+    </nav>
+    <div class="sag">
+      <div class="baglanti" id="baglanti" title="Alıcı karttan gelen paket hızı ve sinyal gücü">
+        <span class="nokta"></span><span id="bYazi">Bağlanıyor</span>
+        <span class="ayrac"></span><span id="bHz">— Hz</span>
+        <span class="cubuklar" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </div>
+      <button class="ikon" id="sesBtn" aria-pressed="false" aria-label="Alarm sesi" title="Alarm sesi kapalı (S)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path class="dalga" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="kapali" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+      </button>
+      <button class="ikon" id="tamBtn" aria-pressed="false" aria-label="Tam ekran" title="Tam ekran (F)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+      <button class="ana" id="kalBtn" title="Odayı boşaltıp bas (K)">Kalibre et</button>
+      <time class="saat" id="saat">--:--:--</time>
+    </div>
+  </header>
+
+  <main class="sahne" id="sahne">
+    <canvas id="gl" aria-label="3D oda görünümü"></canvas>
+    <div class="vinyet" aria-hidden="true"></div>
+
+    <section class="durum">
+      <div class="etiket">ODA DURUMU</div>
+      <h1 id="baslik" aria-live="polite">Bağlanıyor</h1>
+      <p id="alt">Alıcı karttan veri bekleniyor</p>
+      <div class="cizgi"></div>
+    </section>
+
+    <div class="gosterge" aria-hidden="true">
+      <div class="sayi" id="skorSayi">0.0</div>
+      <div class="birim">HAREKET · × EŞİK</div>
+    </div>
+    <div class="sahneNot" id="sahneNot">Sürükle: döndür · Tekerlek: yakınlaştır · Çift tık: sıfırla</div>
+
+    <div class="bildirim" id="bildirim" role="status" hidden></div>
+
+    <section class="alarmKart" id="alarm" role="alert" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.5 20h19L12 3.5z"/><path d="M12 10v4.5M12 17.3v.2" stroke-linecap="round"/></svg>
+      <div class="aBaslik" id="alarmBaslik">DÜŞME ALGILANDI</div>
+      <div class="aNot" id="alarmNot"></div>
+      <div class="aSure" id="alarmSure">00:00</div>
+      <div class="aIlerleme"><i id="alarmIlerleme"></i></div>
+    </section>
+
+    <section class="kalib" id="kalib" hidden>
+      <div class="halka">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="iz" cx="60" cy="60" r="54"/><circle class="ilerleme" id="kalHalka" cx="60" cy="60" r="54"/></svg>
+        <div class="sayi" id="kalSayi">10</div>
+      </div>
+      <h2>KALİBRASYON</h2>
+      <p>Odadan çık ya da hiç kıpırdama. Sistem boş odanın sinyalini öğreniyor.</p>
+    </section>
+
+    <section class="kayitPerde" id="kayitPerde" hidden aria-live="polite">
+      <div class="kpUst" id="kpUst"></div>
+      <div class="kpSayi" id="kpSayi">3</div>
+      <div class="kpNot" id="kpNot"></div>
+      <div class="kpCubuk"><i id="kpCubuk"></i></div>
+      <button class="kpDur" id="kpDur" type="button">Kaydı durdur</button>
+    </section>
+
+    <section class="perde" id="perde" hidden>
+      <div class="kutu">
+        <h2 id="perdeBaslik">Sunucuya bağlanılamıyor</h2>
+        <p id="perdeMetin"></p>
+        <a class="ana" id="perdeLink" href="http://127.0.0.1:8765/" hidden>Canlı arayüzü aç</a>
+      </div>
+    </section>
+
+    <div class="glHata" id="glHata" hidden></div>
+  </main>
+
+  <aside class="yan">
+    <section class="kart">
+      <h2>Varlık <output id="varlikYazi">—</output></h2>
+      <div class="olcu" title="Anlık hareket şiddeti: yürüme, kol hareketi (çizgi = eşik)">
+        <span>Hareket</span>
+        <div class="yol"><div class="dolu" id="oHareket"></div><i class="esik"></i></div>
+        <span class="sayi" id="oHareketN">0.0</span>
+      </div>
+      <div class="olcu" title="Son 4 saniyenin ortalaması: nefes, kıpırdanma (çizgi = eşik)">
+        <span>Mikro hareket</span>
+        <div class="yol"><div class="dolu" id="oMikro"></div><i class="esik"></i></div>
+        <span class="sayi" id="oMikroN">0.0</span>
+      </div>
+      <div class="olcu" title="Sinyalin boş odadan farkı: hareketsiz duran ya da yatan kişi (çizgi = eşik)">
+        <span>Ortam izi</span>
+        <div class="yol"><div class="dolu" id="oProfil"></div><i class="esik"></i></div>
+        <span class="sayi" id="oProfilN">0.0</span>
+      </div>
+    </section>
+
+    <section class="kart">
+      <h2>Yapay zekâ <output id="aiYazi"></output></h2>
+      <div id="ai"></div>
+    </section>
+
+    <section class="kart">
+      <h2>Veri topla <span class="deger">yapay zekâ eğitimi için</span></h2>
+      <form id="kayitForm" class="kayitForm" autocomplete="off">
+        <label class="genis">Sınıf<select id="kSinif"></select></label>
+        <label>Kişi kodu<input id="kKisi" value="kisi1" maxlength="24"></label>
+        <label>Oda kodu<input id="kOda" value="oda1" maxlength="24"></label>
+        <label>Deneme<input id="kAdet" type="number" min="1" max="100" value="10"></label>
+        <button class="ana" id="kBaslat" type="submit">Kaydı başlat</button>
+      </form>
+      <p class="kIpucu" id="kIpucu"></p>
+      <div class="kSonuc" id="kSonuc"></div>
+    </section>
+
+    <section class="kart">
+      <h2>Sinyal <span class="deger" id="sKal">kalibrasyon —</span></h2>
+      <div class="bilgi">
+        <div>ALICI 1<b><span id="sHz">—</span><small>Hz</small></b><div class="mini"><i id="sHzCubuk"></i></div></div>
+        <div>ALICI 2<b><span id="sHz2">—</span><small>Hz</small></b></div>
+        <div>RSSI<b><span id="sRssi">—</span><small>dBm</small></b></div>
+        <div>KONUM<b id="sKonum">—</b></div>
+      </div>
+      <div class="konumKutu" id="konumKutu">
+        <div class="konumUst"><span>KONUM ÖĞRET (noktada 3 sn durup tıkla)</span><button type="button" id="konumSifirla" class="miniBtn">Sıfırla</button></div>
+        <div class="konumTus">
+          <button type="button" data-nokta="tx">TX Önü</button>
+          <button type="button" data-nokta="orta">Orta</button>
+          <button type="button" data-nokta="rx1">RX1 Önü</button>
+          <button type="button" data-nokta="rx2">RX2 Önü</button>
+        </div>
+      </div>
+      <div class="ipucu" id="ipucu" hidden></div>
+    </section>
+
+    <section class="kart olaylarKart">
+      <h2>Olaylar <span class="deger" id="tgYazi"></span></h2>
+      <ol id="olaylar"></ol>
+    </section>
+  </aside>
+
+  <footer class="ham">
+    <section class="grafikBlok">
+      <h2 class="gBaslik">Hareket skoru (son 20 sn)<span>: kesikli çizginin altı = sakin, üstü = hareket</span></h2>
+      <canvas id="seri" aria-label="Son 20 saniyenin hareket skoru grafiği"></canvas>
+    </section>
+    <section class="grafikBlok">
+      <h2 class="gBaslik">Ham veri: 51 alt taşıyıcı, ortalamaya göre değişim<span> (beyaz = sabit, mavi/kırmızı = sinyal değişiyor)</span></h2>
+      <canvas id="isi" aria-label="Son 10 saniyenin alt taşıyıcı ısı haritası"></canvas>
+    </section>
+  </footer>
+</div>
+
+<script src="three.min.js"></script>
+<script src="sahne.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

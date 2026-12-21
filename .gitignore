@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Derleme çıktıları (PyInstaller)
+build/
+dist/
+*.spec.bak
+
+# Çalışma anı kayıtları
+olaylar.csv
+olaylar_arayuz.csv
+python/veri/sahte/
+
+# Editör / sistem
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+~$*
