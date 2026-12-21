@@ -16,8 +16,10 @@
  * 38..63 aktif taşıyıcıları kullanır (ilk 4 bayt geçersiz, 0 ve 27..37 boş).
  *
  * Sağlamlık:
- *  - Sadece vericinin MAC adresinden ve HT (802.11n) paketlerden CSI alınır: komşu modemler karışmaz.
+ *  - Kart üzerinde filtreleme (csi_filtre.h): sadece verici, sadece 802.11n, hatalı/sıfır CSI ve
+ *    retry kopyaları atılır, kaçan paketler <sira> numarasında boşluk bırakılarak işaretlenir.
  *  - CSI geri çağrısı yalnızca kuyruğa yazar; yazdırma loop()'ta yapılır. Kuyruk taşarsa sayılır (tasma).
+ *  - Döngü 5 sn takılırsa bekçi köpeği (watchdog) kartı yeniden başlatır.
  *  - Her satır tek seferde gönderilir (her sayı ayrı Serial.print yavaştı).
  *  - Bağlantı koparsa otomatik yeniden bağlanır; vericiye 2 sn'de bir "MERHABA" gönderir.
  */
@@ -26,6 +28,7 @@
 #include <esp_now.h>
 #include <esp_arduino_version.h>
 #include "esp_wifi.h"
+#include "csi_filtre.h"
 
 // ---------------- AYARLAR (üç kartta da aynı olmalı) ----------------
 const char*    AP_SSID  = "CSI_GUARD_AP";
@@ -33,14 +36,9 @@ const char*    AP_SIFRE = "kamerasiz2204";
 const uint16_t UDP_PORT = 5005;
 const uint32_t SERI_HIZ = 921600;            // kart desteklemiyorsa 460800 (config.py BAUD da değişmeli)
 const bool     ESPNOW_KOPRU = true;          // RX2 ölçümlerini kablosuz al ve aktar
+const uint32_t PAKET_HZ = 100;               // tx_verici.ino ile aynı (kayıp paket tespiti için)
 // --------------------------------------------------------------------
 
-struct Ornek {
-  uint32_t sira;
-  uint32_t zaman;
-  int8_t   rssi;
-  uint8_t  g[64];
-};
 struct KopruPaketi {          // rx2_alici.ino ile birebir aynı olmalı
   char     imza[3];           // "KG2"
   uint32_t sira;
@@ -51,29 +49,15 @@ struct KopruPaketi {          // rx2_alici.ino ile birebir aynı olmalı
 
 QueueHandle_t kuyruk1, kuyruk2;
 uint32_t tasma1 = 0, tasma2 = 0, sayac1 = 0, sayac2 = 0;
-uint8_t vericiMac[6] = {0};
-volatile bool macHazir = false;
-uint32_t csiSira = 0;
+CsiFiltre filtre(PAKET_HZ);
 WiFiUDP udp;
 uint32_t sonMerhabaMs = 0, sonRaporMs = 0, kopukMs = 0;
 static char satir[400];
 
 // ------------------------------------------------------------ CSI
 void csiGeriCagri(void* ctx, wifi_csi_info_t* bilgi) {
-  if (!bilgi || !bilgi->buf || !macHazir) return;
-  if (memcmp(bilgi->mac, vericiMac, 6) != 0) return;      // sadece verici
-  if (bilgi->rx_ctrl.sig_mode == 0) return;                 // eski 802.11b/g paket (beacon vb.): atla
-  if (bilgi->len < 128) return;
   Ornek o;
-  o.sira = csiSira++;
-  o.zaman = bilgi->rx_ctrl.timestamp;
-  o.rssi = bilgi->rx_ctrl.rssi;
-  const int8_t* b = bilgi->buf;
-  for (int k = 0; k < 64; k++) {
-    int im = b[2 * k], re = b[2 * k + 1];
-    int a = (int)(sqrtf((float)(re * re + im * im)) + 0.5f);
-    o.g[k] = a > 255 ? 255 : a;
-  }
+  if (!filtre.isle(bilgi, o)) return;
   if (xQueueSend(kuyruk1, &o, 0) != pdTRUE) tasma1++;
 }
 
@@ -108,13 +92,14 @@ void espnowAl(const uint8_t* mac, const uint8_t* veri, int uzunluk) { kopruIsle(
 
 // ------------------------------------------------------------ bağlantı
 bool baglan(uint32_t zamanAsimiMs) {
-  macHazir = false;
+  filtre.hazir = false;
   WiFi.begin(AP_SSID, AP_SIFRE);
   uint32_t t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < zamanAsimiMs) delay(100);
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < zamanAsimiMs) { delay(100); feedLoopWDT(); }
   if (WiFi.status() != WL_CONNECTED) return false;
-  memcpy(vericiMac, WiFi.BSSID(), 6);
-  macHazir = true;
+  memcpy(filtre.mac, WiFi.BSSID(), 6);
+  filtre.sifirla();
+  filtre.hazir = true;
   Serial.printf("# BAGLANDI verici=%s kanal=%d ip=%s\n", WiFi.BSSIDstr().c_str(), WiFi.channel(),
                 WiFi.localIP().toString().c_str());
   return true;
@@ -149,6 +134,7 @@ void setup() {
     }
   }
   udp.begin(UDP_PORT);
+  enableLoopWDT();                                   // loop() 5 sn takılırsa kart yeniden başlar
   sonRaporMs = millis();
 }
 
@@ -168,7 +154,7 @@ void loop() {
       udp.endPacket();
     }
   } else {
-    macHazir = false;
+    filtre.hazir = false;
     if (kopukMs == 0) kopukMs = simdi;
     if (simdi - kopukMs > 3000) {
       Serial.println("# Baglanti koptu, yeniden baglaniliyor...");
@@ -181,9 +167,15 @@ void loop() {
   if (simdi - sonRaporMs >= 5000) {
     float sure = (simdi - sonRaporMs) / 1000.0f;
     sonRaporMs = simdi;
-    Serial.printf("# DURUM hz=%.1f rx2_hz=%.1f tasma=%u tasma2=%u rssi=%d kanal=%d\n", sayac1 / sure, sayac2 / sure,
-                  tasma1, tasma2, WiFi.RSSI(), WiFi.channel());
-    sayac1 = sayac2 = 0;
+    CsiIstatistik& i = filtre.ist;
+    uint32_t beklenen = i.kabul + i.kayip;
+    Serial.printf("# DURUM hz=%.1f rx2_hz=%.1f kayip=%.1f%% tekrar=%u hatali=%u yabanci=%u eski_tip=%u tasma=%u tasma2=%u "
+                  "rssi=%d gurultu=%d kanal=%d bellek=%u calisma=%lus\n",
+                  sayac1 / sure, sayac2 / sure, beklenen ? 100.0f * i.kayip / beklenen : 0.0f, i.tekrar, i.hatali,
+                  i.yabanci, i.eski_tip, tasma1, tasma2, WiFi.RSSI(), i.gurultu_tabani, WiFi.channel(),
+                  ESP.getFreeHeap(), millis() / 1000);
+    sayac1 = 0; sayac2 = 0;
+    i = CsiIstatistik{};
   }
   if (!yazilan) delay(1);
 }

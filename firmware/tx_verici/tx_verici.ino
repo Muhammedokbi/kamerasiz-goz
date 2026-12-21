@@ -15,6 +15,7 @@
  *  - Paketler RX1'e TEK HEDEFLİ (unicast) gönderilir: yayın (broadcast) paketleri eski 802.11b/g
  *    hızında gider ve HT CSI üretmez. RX1 açılınca "MERHABA" yollar, verici hedefi buradan öğrenir.
  *  - En fazla 1 istemci: RX2 ağa bağlanmaz, pasif dinler (rx2_alici.ino).
+ *  - Gönderim zamanlayıcısı geride kalırsa toparlanır (patlama yapmaz); döngü takılırsa watchdog yeniden başlatır.
  */
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -50,6 +51,7 @@ void setup() {
   esp_wifi_set_ps(WIFI_PS_NONE);
   esp_err_t e = esp_wifi_config_80211_tx_rate(WIFI_IF_AP, WIFI_PHY_RATE_MCS0_LGI);
   udp.begin(UDP_PORT);
+  enableLoopWDT();                                   // loop() 5 sn takılırsa kart yeniden başlar
   Serial.printf("VERICI HAZIR ssid=%s kanal=%d mac=%s hiz=%d Hz mcs0=%s\n", AP_SSID, KANAL,
                 WiFi.softAPmacAddress().c_str(), PAKET_HZ, e == ESP_OK ? "evet" : "HAYIR");
   sonrakiUs = micros();
@@ -92,8 +94,8 @@ void loop() {
   if (millis() - sonRaporMs >= 5000) {
     float sure = (millis() - sonRaporMs) / 1000.0f;
     sonRaporMs = millis();
-    Serial.printf("# VERICI istemci=%d hedef=%s hz=%.1f hata=%u\n", WiFi.softAPgetStationNum(),
-                  hedefVar ? hedef.toString().c_str() : "yok", gonderilen / sure, hatali);
+    Serial.printf("# VERICI istemci=%d hedef=%s hz=%.1f hata=%u bellek=%u calisma=%lus\n", WiFi.softAPgetStationNum(),
+                  hedefVar ? hedef.toString().c_str() : "yok", gonderilen / sure, hatali, ESP.getFreeHeap(), millis() / 1000);
     gonderilen = hatali = 0;
   }
 }
