@@ -50,6 +50,7 @@ struct KopruPaketi {          // rx2_alici.ino ile birebir aynı olmalı
 QueueHandle_t kuyruk1, kuyruk2;
 uint32_t tasma1 = 0, tasma2 = 0, sayac1 = 0, sayac2 = 0;
 CsiFiltre filtre(PAKET_HZ);
+bool wdtAcik = false;
 WiFiUDP udp;
 uint32_t sonMerhabaMs = 0, sonRaporMs = 0, kopukMs = 0;
 static char satir[400];
@@ -95,7 +96,7 @@ bool baglan(uint32_t zamanAsimiMs) {
   filtre.hazir = false;
   WiFi.begin(AP_SSID, AP_SIFRE);
   uint32_t t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < zamanAsimiMs) { delay(100); feedLoopWDT(); }
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < zamanAsimiMs) { delay(100); if (wdtAcik) feedLoopWDT(); }
   if (WiFi.status() != WL_CONNECTED) return false;
   memcpy(filtre.mac, WiFi.BSSID(), 6);
   filtre.sifirla();
@@ -135,6 +136,7 @@ void setup() {
   }
   udp.begin(UDP_PORT);
   enableLoopWDT();                                   // loop() 5 sn takılırsa kart yeniden başlar
+  wdtAcik = true;
   sonRaporMs = millis();
 }
 
