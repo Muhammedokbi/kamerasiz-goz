@@ -148,11 +148,60 @@ def sekil_akis(yol):
     plt.close(fig)
 
 
+def sekil_durum(yol):
+    """Canlı karar motorunun durum makinesi (motor.py _karar ile birebir)."""
+    from matplotlib.patches import FancyBboxPatch
+    fig, ax = plt.subplots(figsize=(9.6, 5.6), dpi=200)
+    ax.axis("off")
+    G, Y = 0.19, 0.13
+    K = {
+        "hsz": (0.42, 1.12, "UZUN HAREKETSİZLİK\n(30 dk; 23–07 arası hariç)", "#ece3f7"),
+        "bos": (0.10, 0.78, "BOŞ ODA", "#e8f4e8"),
+        "var": (0.42, 0.78, "BİRİ VAR\n(sakin)", "#e3eefb"),
+        "hareket": (0.78, 0.78, "HAREKET /\nGÜÇLÜ HAREKET", "#fff4d6"),
+        "acil": (0.10, 0.36, "KİŞİ KALKAMADI\n(acil bildirim)", "#f2a7a7"),
+        "dusme": (0.42, 0.36, "DÜŞME\nALGILANDI", "#f8cfcf"),
+        "aday": (0.78, 0.36, "DÜŞME ADAYI\n(an t_d)", "#fde2cf"),
+        "cikis": (0.78, -0.02, "ODADAN ÇIKTI\n(alarm iptal)", "#eeeeee"),
+    }
+    for x, y, t, c in K.values():
+        ax.add_patch(FancyBboxPatch((x - G / 2, y - Y / 2), G, Y, boxstyle="round,pad=0.012",
+                                    fc=c, ec="#333333", lw=1.1))
+        ax.text(x, y, t, ha="center", va="center", fontsize=8.5, weight="bold")
+
+    def ok(a, b, metin, tx, ty, rad=0.0, ha="center"):
+        (x1, y1), (x2, y2) = K[a][:2], K[b][:2]
+        yatay = abs(y1 - y2) < 0.01
+        sh = 50 if yatay else 26
+        ax.annotate("", (x2, y2), (x1, y1),
+                    arrowprops=dict(arrowstyle="-|>", lw=1.2, color="#444444", shrinkA=sh, shrinkB=sh,
+                                    connectionstyle=f"arc3,rad={rad}"))
+        ax.text(tx, ty, metin, ha=ha, va="center", fontsize=7.6, color="#111111",
+                bbox=dict(fc="white", ec="#bbbbbb", lw=0.5, pad=1.5))
+
+    ok("bos", "var", "v > 1,00", 0.26, 0.885, rad=-0.35)
+    ok("var", "bos", "v < 0,75 (+4 s)", 0.26, 0.675, rad=-0.35)
+    ok("var", "hareket", "s > 1,0", 0.60, 0.885, rad=-0.35)
+    ok("hareket", "var", "s < 0,7", 0.60, 0.675, rad=-0.35)
+    ok("var", "hsz", "t − max(t_h, t_m) > 1800 s", 0.44, 0.96, ha="left")
+    ok("hareket", "aday", "D(t) = 1  ve\n(p ≥ 0,80 veya m ≥ 0,85)", 0.83, 0.57, ha="left")
+    ok("aday", "dusme", "g < 12 s veya h > 2 s", 0.60, 0.40)
+    ok("dusme", "acil", "h > 15 s", 0.26, 0.40)
+    ok("aday", "cikis", "g > 2,5 s,  p < 0,65,  m < 0,65", 0.83, 0.17, ha="left")
+    ok("dusme", "var", "s_ham > 2,0 (kalktı)", 0.40, 0.57, ha="right")
+    ax.set_xlim(-0.02, 1.12)
+    ax.set_ylim(-0.12, 1.22)
+    fig.tight_layout()
+    fig.savefig(yol)
+    plt.close(fig)
+
 os.makedirs(SEKIL, exist_ok=True)
 S_KURULUM = os.path.join(SEKIL, "rapor_kurulum_ust_gorunus.png")
 S_AKIS = os.path.join(SEKIL, "rapor_sistem_akisi.png")
 sekil_kurulum(S_KURULUM)
 sekil_akis(S_AKIS)
+S_DURUM = os.path.join(SEKIL, "rapor_durum_makinesi.png")
+sekil_durum(S_DURUM)
 
 # =====================================================================
 # BELGE: resmi şablonu aç, bilgi metinlerini sil, sayfa düzenini ayarla
@@ -390,7 +439,7 @@ madde("Hafif ve gerçek zamanlı yapay zekâ: ",
       "geliştirmek, bunları karşılaştırmak ve hangi verinin başarımı en çok artıracağını öğrenme eğrisiyle belirlemektir.")
 
 paragraf("Projenin başarısı Tablo 1’deki ölçülebilir hedeflerle değerlendirilmiştir. Hedeflere ulaşılma durumu Sonuç ve "
-         "Tartışma bölümünde (Tablo 15) verilmiştir.")
+         "Tartışma bölümünde (Tablo 16) verilmiştir.")
 tablo(
     "Projenin ölçülebilir hedefleri",
     ["Hedef", "Ölçüt", "Hedef değer"],
@@ -893,6 +942,151 @@ paragraf(
 )
 
 # =====================================================================
+# CANLI DÜŞME KARARININ MATEMATİĞİ VE ARAYÜZ
+# =====================================================================
+baslik2("Canlı düşme kararının matematiksel modeli")
+paragraf(
+    "Canlı sistemde düşme kararı tek bir sayıya değil, birbirini denetleyen dört katmana dayanır: (i) kalibrasyonla "
+    "ölçeklenmiş fiziksel göstergeler, (ii) iki alıcının birleştirilmesi, (iii) yapay zekâ olasılığı ve ardışık onay, "
+    "(iv) düşme sonrası durum takibi. Bu bölümde her katmanın, motor.py dosyasında uygulanan matematiksel tanımı "
+    "verilmiştir. Tüm hesaplar 100 Hz örnekleme ve 51 aktif alt taşıyıcı üzerinde, her 0,5 saniyede bir yapılır."
+)
+paragraf(
+    "Ön işlenmiş genlik matrisi X (zaman × 51 alt taşıyıcı) önce genel ortalamasına bölünerek X̂ elde edilir. Her alt "
+    "taşıyıcının w = 0,5 s (50 örnek) uzunluğundaki kayan penceredeki standart sapması alınır ve 51 taşıyıcı üzerinden "
+    "ortalanır (Denklem 8). Hareketsiz bir odada alt taşıyıcılar yalnızca gürültü kadar titrer; hareket eden bir beden "
+    "yansıma yollarını değiştirdiği için çok sayıda taşıyıcıda aynı anda büyük salınım oluşur.",
+    kalin_on="Anlık hareket ölçüsü: ",
+)
+denklem("a(t) = 100 · (1/51) · Σₖ √[ (1/w) · Σᵢ X̂ₖ(i)² − μₖ(t)² ] ,   i = t−w+1 … t")
+paragraf(
+    "Burada μₖ(t) aynı penceredeki ortalamadır. Toplamlar birikimli toplam (cumulative sum) dizileriyle hesaplandığı "
+    "için her yeni örnekte işlem maliyeti pencere boyundan bağımsızdır (O(1)); bu, 100 Hz akışta gecikmesiz çalışmayı "
+    "sağlar."
+)
+paragraf(
+    "Her oda, mobilya yerleşimi ve kart konumu farklı bir gürültü düzeyi üretir. Bu nedenle sabit eşik kullanılmaz; "
+    "boş oda kalibrasyonunda (10 s) ölçülen a₀ dizisinden odaya özgü eşik öğrenilir ve skor bu eşiğe bölünerek "
+    "birimsiz hâle getirilir (Denklem 9). Böylece s = 1 her odada “hareket sınırı” anlamına gelir. P₉₉ yüzde 99’luk "
+    "dilimi, med ortancayı gösterir; ortanca terimi kalibrasyon sırasında kısa bir kıpırtı olsa bile eşiğin çökmesini "
+    "engeller.",
+    kalin_on="Odaya uyarlanan eşik: ",
+)
+denklem("s(t) = a(t) / θₐ ,     θₐ = max( 1,5 · P₉₉(a₀) ,  2,5 · med(a₀) )")
+paragraf(
+    "Nefes alma ve koltukta kıpırdanma gibi küçük hareketler 0,5 saniyelik pencerede eşiği aşmaz ama 4 saniyelik "
+    "ortalamada belirgindir. Mikro hareket skoru m bu uzun ortalamadan, ortam izi skoru p ise Denklem 4’teki profil "
+    "farkının 2 saniyelik penceresinden hesaplanır ve kendi kalibrasyon eşikleriyle ölçeklenir (Denklem 10–11). Ortam "
+    "izi, kişi tamamen hareketsiz olsa bile bedenin alt taşıyıcı dağılımında bıraktığı kalıcı sapmayı ölçtüğü için "
+    "“yerde yatan biri var mı?” sorusunu yanıtlayan temel göstergedir.",
+    kalin_on="Mikro hareket ve ortam izi: ",
+)
+denklem("m(t) = [ (1/Wₘ) · Σ a(t−j) ] / θₘ ,   Wₘ = 4 s ,   θₘ = max( 1,3 · P₉₉(ā₀) ,  1,4 · med(a₀) )")
+denklem("p(t) = ΔP(t) / θₚ ,     θₚ = max( 1,6 · P₉₅(ΔP₀) ,  2,2 · med(ΔP₀) ,  1,1 )")
+paragraf(
+    "İki alıcının skorları ayrı ayrı hesaplanır ve en güçlü kanıt seçilerek birleştirilir (Denklem 12). Kişi bir hattın "
+    "Fresnel bölgesinin dışında kalsa bile diğer hat onu görür; RX2 pasif dinleyici olduğu için anlık skoruna 0,9 "
+    "ağırlık verilmiştir. Varlık göstergesi v = max(m, p) olarak tanımlanır.",
+    kalin_on="Çift alıcı füzyonu: ",
+)
+denklem("s = max( s₁ , 0,9 · s₂ ) ,    m = max( m₁ , m₂ ) ,    p = max( p₁ , p₂ ) ,    v = max( m , p )")
+paragraf(
+    "Gösterge eşik çevresinde dalgalandığında durumun sürekli değişmesini önlemek için iki farklı eşik kullanılır: "
+    "hareket s > 1,0 olduğunda başlar, s < 0,7 olduğunda biter; varlık v > 1,00 ile başlar, v < 0,75 ile biter ve "
+    "4 saniye daha tutulur. Aradaki boşluk (0,7–1,0) gürültünün kararı titretmesini engeller.",
+    kalin_on="Histerezis: ",
+)
+paragraf(
+    "Random Forest’ın düşme olasılığı 500 ağacın oylarının ortalamasıdır; 1D-CNN’de ise son katmanın çıktıları softmax "
+    "ile olasılığa çevrilir (Denklem 13). Tek bir pencerenin eşiği aşması alarm için yeterli sayılmaz: son üç kararın "
+    "(1,5 s) en az ikisinde düşme olasılığı veriden öğrenilen τ eşiğini (Random Forest için τ = 0,30) aşmalı ve odada "
+    "kütle bulunmalıdır (Denklem 14). Kütle şartı, odadan koşarak çıkan bir kişinin düşme sanılmasını önler.",
+    kalin_on="Yapay zekâ olasılığı ve ardışık onay: ",
+)
+denklem("P_RF(c | x) = (1/T) · Σₜ Pₜ(c | x) ,  T = 500         P_CNN(c | x) = e^(z_c) / Σⱼ e^(z_j)")
+denklem("D(t) = 1  ⇔  Σᵢ₌₀² 𝟙[ P(düşme | xₜ₋ᵢ) ≥ τ ] ≥ 2   ve   ( p ≥ 0,80  veya  m ≥ 0,85 )")
+paragraf(
+    "Ardışık onayın yanlış alarmı neden azalttığı basit bir olasılık hesabıyla gösterilebilir. Tek bir pencerede yanlış "
+    "alarm olasılığı q ise ve kararlar bağımsız kabul edilirse, üç karardan en az ikisinin yanlış olma olasılığı "
+    "binom dağılımından Denklem 15 ile bulunur. Çapraz doğrulamada ölçülen q = 0,086 için bu değer yaklaşık 0,021’e "
+    "(%2,1) iner; yani pencere düzeyindeki yanlış alarm yaklaşık dört kat azalır. Ardışık pencereler zaman içinde "
+    "örtüştüğü için gerçek kararlar tam bağımsız değildir; bu nedenle hesap kesin bir başarım değil, kuralın etkisini "
+    "gösteren iyimser bir üst yaklaşım olarak yorumlanmalıdır. Aynı hesap duyarlılık için (r = 0,473) tek üçlüde "
+    "yaklaşık 0,46 verir; bir düşme birkaç ardışık üçlü boyunca görüldüğü için olay düzeyinde yakalanma şansı daha "
+    "yüksektir.",
+    kalin_on="Ardışık onayın olasılıksal etkisi: ",
+)
+denklem("P(yanlış alarm) = 3q²(1 − q) + q³ = 3q² − 2q³  ≈  3(0,086)² − 2(0,086)³  ≈  0,021")
+paragraf(
+    "Yapay zekâ modeli yüklenemezse sistem kural tabanlı yedeğe geçer: son 6 saniyenin ilk 4 saniyesinde skor güçlü "
+    "hareket eşiğini aşmış (tepe > 4) ve son 2 saniyede skor 1,2’nin altına inmişse, yani “ani güçlü hareket ve "
+    "ardından sakinlik” örüntüsü görülmüşse düşme adayı oluşur (Denklem 16).",
+    kalin_on="Kural tabanlı yedek: ",
+)
+denklem("max s(t) > 4 ,  t ∈ [T−6, T−2]     ve     max s(t) < 1,2 ,  t ∈ [T−2, T]")
+paragraf(
+    "Aday oluştuğu t_d anından itibaren g = t − t_d geçen süre, h = t − t_h son hareketten beri geçen süre olarak "
+    "izlenir. Karar kuralları Tablo 15’te, durumlar arası geçişler Şekil 7’de verilmiştir. Yerde yatan kişinin bir süre "
+    "sonra boş oda olarak öğrenilmesini önlemek için taban profili yalnızca oda boşken, v < 0,4 iken ve son hareketten "
+    "180 s sonra çok yavaş güncellenir (Denklem 17)."
+)
+tablo(
+    "Düşme adayı oluştuktan sonraki karar kuralları (her 0,5 s’de, yukarıdan aşağıya ilk sağlanan kural uygulanır)",
+    ["Koşul", "Fiziksel anlamı", "Sonuç"],
+    [
+        ["s_ham > 2,0 ve g > 1 s", "Kişi yeniden güçlü hareket etti", "Alarm iptal: kalktı"],
+        ["g > 2,5 s, p < 0,65 ve m < 0,65", "Ortam izi boş oda düzeyine döndü", "Alarm iptal: odadan çıktı"],
+        ["h > 15 s", "Kütle odada, 15 s hiç hareket yok", "KİŞİ KALKAMADI + bildirim"],
+        ["g < 12 s veya h > 2 s", "Ani hareket sonrası içeride sakinlik", "DÜŞME ALGILANDI"],
+        ["Hiçbiri", "Aday sürdürülemedi", "Normal karara dönülür"],
+    ],
+    boyut=9.5,
+)
+denklem("Tₖ ← 0,998 · Tₖ + 0,002 · X̂ₖ    (yalnızca: durum = boş,  v < 0,4,  t − t_h > 180 s)")
+sekil(S_DURUM, "Canlı karar motorunun durum makinesi. s: hareket skoru, m: mikro hareket, p: ortam izi, v: varlık, "
+      "D(t): yapay zekâ ardışık onayı, g: adaydan beri geçen süre, h: son hareketten beri geçen süre.", 15.5)
+
+baslik2("Karar gecikmesi ve hesaplama yükü")
+paragraf(
+    "Bir alarm sisteminde doğruluk kadar alarmın ne kadar sürede üretildiği de önemlidir. Karar adımı Δ = 0,5 s "
+    "olduğundan ardışık onay kuralı (Denklem 14), ilk eşik aşımına en az bir, en fazla iki karar adımı ekler. Random "
+    "Forest çıkarımı pencere başına 42,64 ms sürdüğü için toplam ek gecikme Denklem 18 ile sınırlıdır. Acil durum "
+    "bildirimi ise son hareketten 15 saniye sonra üretilir (Denklem 19); bu süre, kendi kendine kalkabilen kişiye fırsat "
+    "tanımak ile yardımın gecikmemesi arasındaki denge için seçilmiştir."
+)
+denklem("Δ_onay + Δ_çıkarım  ≤  2 · 0,5 s + 0,043 s  ≈  1,04 s")
+denklem("t_bildirim = t_h + 15 s")
+paragraf(
+    "Hesaplama yükü de düşüktür: iki alıcıdan saniyede 2 × 100 × 51 = 10 200 genlik değeri gelir. Denklem 8’deki "
+    "birikimli toplam yöntemi her yeni örnekte yalnızca sabit sayıda toplama ve çıkarma gerektirir; böylece göstergeler "
+    "örnek başına O(51) işlemle güncellenir. Yapay zekâ ise saniyede yalnızca iki kez (her 0,5 s’de) çalışır. Bu "
+    "sayede sistem ekran kartı gerektirmeden sıradan bir dizüstü bilgisayarda gerçek zamanlı çalışmaktadır."
+)
+
+baslik2("Kullanıcı arayüzü ve örnek alarm akışı")
+paragraf(
+    "Sistemin çıktısı, tarayıcıda çalışan yerel bir arayüzde gösterilir (internet bağlantısı gerekmez). Arayüzde oda "
+    "durumu, üç boyutlu oda modeli üzerinde kişinin yaklaşık konumu, son 20 saniyenin hareket skoru grafiği ve son "
+    "10 saniyenin 51 alt taşıyıcıdaki değişimini gösteren ısı haritası birlikte yer alır. Şekil 8 ve Şekil 9’daki "
+    "görüntüler, donanım bağlı değilken kullanılan demo modunda (sentetik CSI akışı) alınmıştır; gerçek ölçüm "
+    "sonucu olarak değil, karar zincirinin kullanıcıya nasıl yansıdığını göstermek amacıyla verilmiştir."
+)
+sekil(os.path.join(SEKIL, "arayuz_biri_var.png"),
+      "Arayüzde “Odada biri var” durumu: kişi sakin, hareket skoru çoğunlukla eşiğin (kesikli çizgi) altında, ısı "
+      "haritasında yalnızca kısa kıpırtılar görülüyor (demo modu).", 14.5)
+paragraf(
+    "Şekil 9’un sol tarafında hareket skoru grafiğinde güçlü hareket eşiğine (4) ulaşan ani bir tepe ve hemen "
+    "ardından eşiğin altına inen sakin bölge görülmektedir; bu, Denklem 14–16’daki “ani hareket + içeride "
+    "hareketsizlik” örüntüsüdür. Bu anda göstergeler hareket s = 0,7, mikro hareket m = 0,9 ve ortam izi p = 12,0 "
+    "değerindedir. p ≥ 0,80 olduğundan kütle odada kabul edilir, h = 13 s olduğu için durum “Düşme algılandı” olur ve "
+    "arayüz kalan süreyi geri sayar. Hareketsizlik 15 saniyeyi aştığında durum “Kişi kalkamadı”ya geçer ve acil "
+    "bildirim gönderilir (Şekil 9, sağ)."
+)
+sekil([os.path.join(SEKIL, "arayuz_dusme.png"), os.path.join(SEKIL, "arayuz_kalkamadi.png")],
+      "Düşme sonrası alarm akışı: solda “Düşme algılandı” (13 s hareketsizlik, geri sayım), sağda 15 s eşiği "
+      "aşıldıktan sonra “Kişi kalkamadı” acil durumu (demo modu).", 16.0)
+
+# =====================================================================
 # SONUÇ VE TARTIŞMA
 # =====================================================================
 baslik1("Sonuç ve Tartışma")
@@ -950,7 +1144,7 @@ tablo(
     boyut=10,
 )
 paragraf(
-    "Tablo 15’te görüldüğü gibi altı hedeften beşine ulaşılmıştır. Düşme duyarlılığı hedefine (H4) ulaşılamamasının "
+    "Tablo 16’da görüldüğü gibi altı hedeften beşine ulaşılmıştır. Düşme duyarlılığı hedefine (H4) ulaşılamamasının "
     "temel nedeni düşme sınıfının yalnızca 10 denemeden oluşmasıdır; öğrenme eğrisi (Tablo 14) düşme denemesi arttıkça "
     "duyarlılığın düzenli olarak yükseldiğini göstermektedir. Bu nedenle sistem bu aşamada tek başına bir alarm cihazı "
     "olarak değil, araştırma prototipi olarak değerlendirilmelidir."
